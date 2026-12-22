@@ -935,3 +935,73 @@ async def test_a_room_claims_a_light_already_dimmed_by_another_rooms_scene(  # n
     assert shared.level(world.lamp) == ("on", 20)  # the lounge is still watching
     await play(ws_a, "stopped", "episode", cid=11)
     assert shared.level(world.lamp) == ("on", 255)
+
+
+# --- a restore that does not finish in time ------------------------------------------
+
+
+async def slow_stop(hass, lights, ws):
+    """A stop whose restore is given up on: the light service hangs."""
+
+    async def hung(call):
+        await asyncio.Event().wait()
+
+    hass.services.async_register("light", "turn_on", hung)
+    with patch("custom_components.perch.moods.MOOD_CALL_TIMEOUT", 0.05):
+        async with asyncio.timeout(2):
+            assert await play(ws, "stopped", cid=20) == APPLIED
+    hass.services.async_register("light", "turn_on", lights._turn_on)
+    assert lights.level("light.lamp") == ("on", PCT10)
+
+
+async def test_a_second_stop_finishes_a_slow_restore(  # noqa: F811
+    hass, client, world, lights
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    await play(ws, "stopped", cid=21)
+    untouched(lights, world)
+
+
+async def test_a_retried_restore_leaves_a_hand_change(  # noqa: F811
+    hass, client, world, lights
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    with patch("custom_components.perch.moods.HAND_CHANGE_GRACE", -1):
+        lights.set(world.bulb, True, 150)
+        await hass.async_block_till_done()
+    await play(ws, "stopped", cid=21)
+    assert lights.level(world.bulb) == ("on", 150)
+    assert lights.level(world.lamp) == ("on", 255)
+
+
+async def test_a_new_episode_after_a_slow_restore_keeps_the_saved_state(  # noqa: F811
+    hass, client, world, lights
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    await play(ws, "playing", "episode", cid=21)
+    await play(ws, "stopped", "episode", cid=22)
+    untouched(lights, world)
+
+
+@pytest.mark.parametrize("changed", [False, True])
+async def test_a_slow_restore_is_finished_after_a_restart(  # noqa: F811
+    hass, client, world, lights, changed
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    if changed:  # nobody is listening, so only the retry's own check can see it
+        lights.set(world.bulb, True, 150)
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done()
+    ws = await connect(client, world.tv_a)
+    await play(ws, "stopped", cid=21)
+    assert lights.level(world.bulb) == ("on", 150 if changed else 200)
+    assert lights.level(world.lamp) == ("on", 255)

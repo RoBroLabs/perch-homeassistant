@@ -126,6 +126,7 @@ def _new_room() -> dict[str, Any]:
         "hand_changed": [],
         "touched": [],  # lights Perch has set from this room
         "mood": None,
+        "pending": False,  # a restore was started and has not finished
     }
 
 
@@ -223,7 +224,8 @@ def _load_room(raw: Any) -> tuple[dict[str, Any] | None, int]:
         room["mood"] = raw.get("mood")
     else:
         bad += 1
-    if not room["tvs"]:
+    room["pending"] = raw.get("pending") is True
+    if not room["tvs"] and not room["pending"]:
         return None, bad + 1
     return room, bad
 
@@ -405,9 +407,10 @@ class MoodEngine:
         self._cancel_timer(tv_id)
         for room_id in list(self._rooms):
             room = self._rooms[room_id]
-            if room_id == keep_room or tv_id not in room["tvs"]:
+            if room_id != keep_room and tv_id in room["tvs"]:
+                del room["tvs"][tv_id]
+            elif room["tvs"] or not room["pending"]:  # else: retry its restore
                 continue
-            del room["tvs"][tv_id]
             if not room["tvs"]:
                 await self._restore(room_id)
         # The TV may still hold a lease in `keep_room` only.
@@ -482,6 +485,7 @@ class MoodEngine:
         """Another room has set this light and not since lost it to a hand change."""
         return any(
             other is not room
+            and other["tvs"]  # not one that is only waiting to be restored
             and entity_id in other["touched"]
             and entity_id not in other["hand_changed"]
             and (not playing or "playing" in other["tvs"].values())
@@ -572,26 +576,39 @@ class MoodEngine:
             )
 
     async def _restore(self, room_id: str) -> None:
-        """Put the snapshot back, skipping hand-changed lights, then forget the room."""
-        room = self._rooms.pop(room_id, None)
-        if room is None:
+        """Put the snapshot back, skipping hand-changed lights. The room is only
+        forgotten once that has finished; until then a later stop tries again."""
+        if (room := self._rooms.get(room_id)) is None:
             return
+        if room["pending"]:  # a retry: leave what no longer has the mood's value
+            for entity_id, snap in room["snapshot"].items():
+                state = self.hass.states.get(entity_id)
+                left = room["perch_values"].get(entity_id) or {
+                    "on": snap["state"] == "on",
+                    "brightness": snap.get("brightness"),
+                }
+                if state and state.state not in _GONE and not _same(_value(state), left):
+                    room["hand_changed"] = list({*room["hand_changed"], entity_id})
         entities = {
             entity_id: snap
             for entity_id, snap in room["snapshot"].items()
             if entity_id not in room["hand_changed"]
             and not self._used_elsewhere(room, entity_id)
         }
-        self._resubscribe()
-        if entities:
-            await self._call(room_id, "scene", "apply", {"entities": entities})
+        room["pending"], room["mood"] = True, None  # a new dim applies afresh
+        if not entities or await self._call(
+            room_id, "scene", "apply", {"entities": entities}
+        ):
+            del self._rooms[room_id]
+            self._resubscribe()
 
     async def _call(
         self, room_id: str, domain: str, service: str, data: dict[str, Any]
-    ) -> None:
+    ) -> bool:
         """One Perch service call, in its own context so its changes are not
-        mistaken for a hand change."""
+        mistaken for a hand change. False if it did not finish."""
         context = Context()
+        done = False
         self._contexts[context.id] = None
         self._last_call[room_id] = time.monotonic()
         while len(self._contexts) > _MAX_CONTEXTS:
@@ -602,11 +619,13 @@ class MoodEngine:
                 await self.hass.services.async_call(
                     domain, service, data, blocking=True, context=context
                 )
+            done = True
         except TimeoutError:
             _LOGGER.warning("Perch gave up: %s.%s took too long", domain, service)
         except HomeAssistantError as err:
             _LOGGER.warning("Perch could not call %s.%s: %s", domain, service, err)
         self._last_call[room_id] = time.monotonic()
+        return done
 
     # --- hand-change tracking ----------------------------------------------
 
