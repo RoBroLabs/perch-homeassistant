@@ -505,8 +505,11 @@ class MoodEngine:
             return
         self._take_snapshot(scope, room_id, room)
         room["mood"] = mood
+        usable = self._usable(room, room_lights(self.hass, room_id))
+        # Another room may already have it dimmed: this one is using it too.
+        self._touch(room, [e for e in usable if self._used_elsewhere(room, e)])
         targets = []
-        for entity_id in self._usable(room, room_lights(self.hass, room_id)):
+        for entity_id in usable:
             state = self.hass.states.get(entity_id)
             if state is None or state.state != "on":
                 continue

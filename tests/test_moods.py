@@ -922,3 +922,16 @@ async def test_saved_data_of_the_wrong_shape_still_loads(  # noqa: F811
     await hass.async_block_till_done()
     ws = await connect(client, world.tv_a)
     assert await play(ws, "playing") == APPLIED
+
+
+async def test_a_room_claims_a_light_already_dimmed_by_another_rooms_scene(  # noqa: F811
+    client, world, shared
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_b, "playing")  # the kitchen's scene dims the lounge lamp
+    await play(ws_a, "playing", "episode")
+    await play(ws_b, "stopped", cid=10)
+    assert shared.level(world.lamp) == ("on", 20)  # the lounge is still watching
+    await play(ws_a, "stopped", "episode", cid=11)
+    assert shared.level(world.lamp) == ("on", 255)
