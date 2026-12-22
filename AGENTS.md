@@ -7,9 +7,10 @@
   only by copying a new version across.
 
 ## Gates
-- Contributors and coding agents work on a branch and open a pull request. Maintainers merge.
+- Contributors and coding agents branch from `release` and open a pull request into `release`. Maintainers merge.
 - Never print, log, commit or store a token or secret.
 - Releases, HACS listing and repository settings are for maintainers only.
+- Follow the [release policy](docs/releases.md). Keep required check names in step with the CI matrix.
 
 ## Testing
 - Python 3.14 (Home Assistant 2026.9 needs 3.14.2 or later).
