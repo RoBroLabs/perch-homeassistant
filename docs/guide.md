@@ -100,7 +100,7 @@ When a TV plays something, Perch can set the lights in that TV's room.
 
 - **Dimming only goes down**, and never switches a light on. A light already at or below the mood level, or switched off, is left alone. Scenes do whatever the scene says.
 - **Only after sunset.** Moods apply only if the sun is below the horizon when playback changes. If your Home Assistant has no `sun.sun` entity, Perch treats it as always after sunset.
-- **A light you change by hand is left alone.** Perch stops managing it until the room is restored. A Movie night or Paused scene is held back while one of its lights has been changed by hand.
+- **A light you change by hand is left alone.** Perch stops managing it until the room is restored. A Movie night or Paused scene is held back while one of its lights has been changed by hand. Perch does not notice a change of colour only, during a film or a restart.
 - **Two TVs in a room.** The lights come back only when no TV in the room is still playing or paused.
 - **Restoring.** Perch saves the state of the lights before it first changes them and puts it back at the end. The snapshot is kept on disk, so a Home Assistant restart mid-film still restores. If a TV's connection drops, the room is restored after the restore timeout (15 minutes unless you changed it). A light shared between rooms is restored only when the last room using it finishes.
 - **Skip tonight.** The app can switch lighting off until a time it chooses, at most 24 hours ahead. Moods then do nothing for that TV and its room is restored at once, unless another Perch TV there is still playing.
