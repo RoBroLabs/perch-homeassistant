@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 from types import MappingProxyType
+from unittest.mock import patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -766,3 +767,24 @@ async def test_clearing_a_tvs_room_releases_its_leases(  # noqa: F811
     )
     await hass.async_block_till_done(wait_background_tasks=True)
     untouched(lights, world)
+
+
+# --- slow light integrations ---------------------------------------------------------
+
+
+async def test_a_hung_light_call_does_not_hold_up_other_tvs(  # noqa: F811
+    hass, client, world, lights, caplog
+):
+    async def hung(call):
+        await asyncio.Event().wait()
+
+    hass.services.async_register("light", "turn_on", hung)
+    moods = get_runtime(hass).moods
+    scope_a = build_scope(hass, world.entry, "tv_a")
+    scope_b = build_scope(hass, world.entry, "tv_b")
+    with patch("custom_components.perch.moods.MOOD_CALL_TIMEOUT", 0.05, create=True):
+        for scope in (scope_a, scope_b):
+            async with asyncio.timeout(2):
+                result = await moods.async_playback(scope, "playing", "film", True)
+            assert result == APPLIED
+    assert "light.turn_on took too long" in caplog.text

@@ -59,6 +59,7 @@ MOOD_PAUSED_PCT = 50
 # a Perch service call in which changes from other contexts are not hand changes.
 HAND_CHANGE_TOLERANCE = 5
 HAND_CHANGE_GRACE = 10
+MOOD_CALL_TIMEOUT = 10  # seconds per service call, made while the lock is held
 STORE_KEY = "perch.moods"
 STORE_VERSION = 1
 # The longest a skip-tonight may reach ahead.

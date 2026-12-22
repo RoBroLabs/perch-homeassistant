@@ -43,6 +43,7 @@ from .const import (
     DEFAULT_RESTORE_TIMEOUT,
     HAND_CHANGE_GRACE,
     HAND_CHANGE_TOLERANCE,
+    MOOD_CALL_TIMEOUT,
     MOOD_EPISODE_PCT,
     MOOD_FILM_PCT,
     MOOD_PAUSED_PCT,
@@ -436,10 +437,14 @@ class MoodEngine:
         self._last_call[room_id] = time.monotonic()
         while len(self._contexts) > _MAX_CONTEXTS:
             self._contexts.popitem(last=False)
+        # The lock is held here, so a hung integration must not hold up every TV.
         try:
-            await self.hass.services.async_call(
-                domain, service, data, blocking=True, context=context
-            )
+            async with asyncio.timeout(MOOD_CALL_TIMEOUT):
+                await self.hass.services.async_call(
+                    domain, service, data, blocking=True, context=context
+                )
+        except TimeoutError:
+            _LOGGER.warning("Perch gave up: %s.%s took too long", domain, service)
         except HomeAssistantError as err:
             _LOGGER.warning("Perch could not call %s.%s: %s", domain, service, err)
         self._last_call[room_id] = time.monotonic()
