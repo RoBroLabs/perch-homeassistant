@@ -788,3 +788,86 @@ async def test_a_hung_light_call_does_not_hold_up_other_tvs(  # noqa: F811
                 result = await moods.async_playback(scope, "playing", "film", True)
             assert result == APPLIED
     assert "light.turn_on took too long" in caplog.text
+
+
+# --- a scene light shared by two rooms ----------------------------------------------
+
+
+@pytest.fixture
+async def shared(hass, world, lights):  # noqa: F811
+    """The movie scene's lamp is in the lounge, and both TVs use the scene."""
+    set_scenes(hass, world, movie="scene.movie_night")
+    await hass.async_block_till_done()
+    lights.set(world.light_b, True, 180)  # the kitchen's own light
+    await hass.async_block_till_done()
+    return lights
+
+
+@pytest.mark.parametrize("first_to_stop", ["a", "b"])
+async def test_shared_scene_light_is_restored_by_the_last_room(  # noqa: F811
+    client, world, shared, first_to_stop
+):
+    ws = {"a": await connect(client, world.tv_a), "b": await connect(client, world.tv_b)}
+    await play(ws["a"], "playing")
+    await play(ws["b"], "playing")
+    last = "b" if first_to_stop == "a" else "a"
+    await play(ws[first_to_stop], "stopped", cid=10)
+    assert shared.level(world.lamp) == ("on", 20)  # the other room is watching
+    await play(ws[last], "stopped", cid=11)
+    assert shared.level(world.lamp) == ("on", 255)
+    assert shared.level(world.light_b) == ("on", 180)
+
+
+async def test_a_room_that_never_used_the_light_does_not_hold_it(  # noqa: F811
+    client, world, shared
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_a, "playing")
+    await play(ws_b, "playing", "episode")  # no scene in the kitchen
+    await play(ws_a, "stopped", cid=10)
+    assert shared.level(world.lamp) == ("on", 255)
+    await play(ws_b, "stopped", "episode", cid=11)
+    assert shared.level(world.lamp) == ("on", 255)
+
+
+async def test_pausing_one_room_does_not_lift_the_others_light(  # noqa: F811
+    client, world, shared
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_b, "playing", "episode")  # holds the lamp without touching it
+    await play(ws_a, "playing")
+    await play(ws_b, "paused", "episode", cid=10)
+    assert shared.level(world.lamp) == ("on", 20)
+    assert shared.level(world.light_b) == ("on", PCT50)
+
+
+async def test_hand_change_to_a_shared_light_is_kept_by_both_rooms(  # noqa: F811
+    hass, client, world, shared, freezer
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_a, "playing")
+    await play(ws_b, "playing")
+    freezer.tick(30)  # past the hand-change grace window
+    shared.set(world.lamp, True, 150)
+    await hass.async_block_till_done()
+    await play(ws_a, "stopped", cid=10)
+    await play(ws_b, "stopped", cid=11)
+    assert shared.level(world.lamp) == ("on", 150)
+
+
+async def test_a_room_starting_after_a_hand_change_keeps_the_new_value(  # noqa: F811
+    hass, client, world, shared, freezer
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_a, "playing")
+    freezer.tick(30)
+    shared.set(world.lamp, True, 150)
+    await hass.async_block_till_done()
+    await play(ws_b, "playing")
+    await play(ws_b, "stopped", cid=10)
+    await play(ws_a, "stopped", cid=11)
+    assert shared.level(world.lamp) == ("on", 150)

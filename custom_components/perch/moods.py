@@ -6,6 +6,11 @@ paused, a snapshot of the lights taken before Perch first changed them, the
 values Perch left, the lights somebody changed by hand, and the mood applied.
 All of it is persisted, so a restart in the middle of a film still restores.
 
+A scene can reach a light that another room holds too. Every room holding a light
+keeps the same saved state, taken before either changed it. A room leaves such a
+light alone when it restores while another room is still using it (`touched`), so
+the last room to use it puts it back.
+
 Hand changes are told apart from Perch's own by context, with two allowances:
 brightness within HAND_CHANGE_TOLERANCE of what Perch left is not a change, and
 for HAND_CHANGE_GRACE seconds after a Perch service call on a room, changes from
@@ -22,6 +27,7 @@ from __future__ import annotations
 import asyncio
 from collections import OrderedDict
 from collections.abc import Callable
+from copy import deepcopy
 from datetime import datetime
 import logging
 import time
@@ -110,6 +116,7 @@ def _new_room() -> dict[str, Any]:
         "snapshot": {},
         "perch_values": {},
         "hand_changed": [],
+        "touched": [],  # lights Perch has set from this room
         "mood": None,
     }
 
@@ -146,6 +153,8 @@ class MoodEngine:
                 for key in room:
                     if key in raw:
                         room[key] = raw[key]
+                if "touched" not in raw:  # saved by an earlier version
+                    room["touched"] = list(room["perch_values"])
                 self._rooms[room_id] = room
         skip = data.get("skip")
         if isinstance(skip, dict):
@@ -331,11 +340,44 @@ class MoodEngine:
         if room["mood"] is not None or room["snapshot"]:
             return
         for entity_id in sorted(self._managed(scope, room_id)):
+            holder = next(
+                (
+                    other
+                    for other in self._rooms.values()
+                    if other is not room
+                    and entity_id in other["snapshot"]
+                    and entity_id not in other["hand_changed"]
+                ),
+                None,
+            )
+            if holder is not None:
+                # Its state now is that room's mood, not what to put back.
+                room["snapshot"][entity_id] = deepcopy(holder["snapshot"][entity_id])
+                if value := holder["perch_values"].get(entity_id):
+                    room["perch_values"][entity_id] = dict(value)
+                continue
             state = self.hass.states.get(entity_id)
             if state is None or state.state in _GONE:
                 continue
             room["snapshot"][entity_id] = _entity_snapshot(state)
         self._resubscribe()
+
+    def _touch(self, room: dict[str, Any], entity_ids: set[str] | list[str]) -> None:
+        room["touched"] = sorted(
+            set(room["touched"]) | (set(entity_ids) & set(room["snapshot"]))
+        )
+
+    def _used_elsewhere(
+        self, room: dict[str, Any], entity_id: str, playing: bool = False
+    ) -> bool:
+        """Another room has set this light and not since lost it to a hand change."""
+        return any(
+            other is not room
+            and entity_id in other["touched"]
+            and entity_id not in other["hand_changed"]
+            and (not playing or "playing" in other["tvs"].values())
+            for other in self._rooms.values()
+        )
 
     def _usable(self, room: dict[str, Any], entity_ids: set[str] | list[str]) -> list[str]:
         return [e for e in sorted(entity_ids) if e not in room["hand_changed"]]
@@ -363,6 +405,7 @@ class MoodEngine:
             if isinstance(brightness, int) and _pct(brightness) > pct:
                 targets.append(entity_id)
         if targets:
+            self._touch(room, targets)
             await self._call(
                 room_id, "light", "turn_on", {"entity_id": targets, "brightness_pct": pct}
             )
@@ -383,6 +426,7 @@ class MoodEngine:
             return
         self._take_snapshot(scope, room_id, room)
         room["mood"] = mood
+        self._touch(room, lights)
         await self._call(room_id, "scene", "turn_on", {"entity_id": scene_id})
 
     async def _raise(self, room_id: str, room: dict[str, Any]) -> None:
@@ -396,6 +440,7 @@ class MoodEngine:
                 state is None
                 or state.state != "on"
                 or entity_id not in room["perch_values"]
+                or self._used_elsewhere(room, entity_id, playing=True)
                 or not isinstance(snap.get("brightness"), int)
             ):
                 continue
@@ -406,6 +451,7 @@ class MoodEngine:
             ):
                 targets.append(entity_id)
         if targets:
+            self._touch(room, targets)
             await self._call(
                 room_id,
                 "light",
@@ -422,6 +468,7 @@ class MoodEngine:
             entity_id: snap
             for entity_id, snap in room["snapshot"].items()
             if entity_id not in room["hand_changed"]
+            and not self._used_elsewhere(room, entity_id)
         }
         self._resubscribe()
         if entities:
@@ -477,27 +524,37 @@ class MoodEngine:
         new, old = event.data["new_state"], event.data["old_state"]
         if new is None or old is None or new.state in _GONE or old.state in _GONE:
             return
-        found = next(
-            ((i, r) for i, r in self._rooms.items() if entity_id in r["snapshot"]), None
-        )
-        if found is None:
+        holders = [
+            (room_id, room)
+            for room_id, room in self._rooms.items()
+            if entity_id in room["snapshot"]
+        ]
+        if not holders:
             return
-        room_id, room = found
         value = _value(new)
-        last = self._last_call.get(room_id)
-        in_grace = last is not None and time.monotonic() - last <= HAND_CHANGE_GRACE
+        now = time.monotonic()
+        in_grace = any(
+            (last := self._last_call.get(room_id)) is not None
+            and now - last <= HAND_CHANGE_GRACE
+            for room_id, _ in holders
+        )
         by_user = event.context.id in self._user_contexts
         if event.context.id in self._contexts or (in_grace and not by_user):
-            room["perch_values"][entity_id] = value
+            for _, room in holders:
+                room["perch_values"][entity_id] = value
             self._save_soon()
             return
-        baseline = room["perch_values"].get(entity_id)
-        if baseline is None:
-            snap = room["snapshot"][entity_id]
-            baseline = {"on": snap["state"] == "on", "brightness": snap.get("brightness")}
-        if not _same(value, baseline) and entity_id not in room["hand_changed"]:
-            room["hand_changed"].append(entity_id)
-            self._save_soon()
+        for _, room in holders:
+            baseline = room["perch_values"].get(entity_id)
+            if baseline is None:
+                snap = room["snapshot"][entity_id]
+                baseline = {
+                    "on": snap["state"] == "on",
+                    "brightness": snap.get("brightness"),
+                }
+            if not _same(value, baseline) and entity_id not in room["hand_changed"]:
+                room["hand_changed"].append(entity_id)
+                self._save_soon()
 
     @callback
     def _save_soon(self) -> None:
