@@ -13,6 +13,7 @@ AUTH_LABEL = b"perch-auth-v2"
 PROTOCOL_VERSION = 1
 COMPANION_VERSION = "0.2.0"
 AUTH_TIMEOUT = 10
+STATE_PUSH_DELAY = 0.2  # seconds light changes are gathered before one push
 HEARTBEAT = 30
 CLOSE_AUTH_INVALID = 4001
 CLOSE_REVOKED = 4003
