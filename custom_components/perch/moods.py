@@ -420,6 +420,8 @@ class MoodEngine:
         self, scope: TvScope, room_id: str, state: str, media: str
     ) -> None:
         room = self._rooms.setdefault(room_id, _new_room())
+        if room["pending"] and not room["tvs"]:
+            self._reuse(room)
         room["tvs"][scope.tv_id] = state
         if state == "playing":
             if media == "film":
@@ -449,9 +451,11 @@ class MoodEngine:
 
     def _take_snapshot(self, scope: TvScope, room_id: str, room: dict[str, Any]) -> None:
         """Only when the room has no applied mood: never over a dimmed room."""
-        if room["mood"] is not None or room["snapshot"]:
+        if room["mood"] is not None:
             return
         for entity_id in sorted(self._managed(scope, room_id)):
+            if entity_id in room["snapshot"]:  # kept from an unfinished restore
+                continue
             holder = next(
                 (
                     other
@@ -581,14 +585,7 @@ class MoodEngine:
         if (room := self._rooms.get(room_id)) is None:
             return
         if room["pending"]:  # a retry: leave what no longer has the mood's value
-            for entity_id, snap in room["snapshot"].items():
-                state = self.hass.states.get(entity_id)
-                left = room["perch_values"].get(entity_id) or {
-                    "on": snap["state"] == "on",
-                    "brightness": snap.get("brightness"),
-                }
-                if state and state.state not in _GONE and not _same(_value(state), left):
-                    room["hand_changed"] = list({*room["hand_changed"], entity_id})
+            self._note_changes(room)
         entities = {
             entity_id: snap
             for entity_id, snap in room["snapshot"].items()
@@ -601,6 +598,28 @@ class MoodEngine:
         ):
             del self._rooms[room_id]
             self._resubscribe()
+
+    def _note_changes(self, room: dict[str, Any]) -> None:
+        """Mark lights changed while nobody was listening, such as in a restart."""
+        for entity_id, snap in room["snapshot"].items():
+            state = self.hass.states.get(entity_id)
+            left = room["perch_values"].get(entity_id) or {
+                "on": snap["state"] == "on",
+                "brightness": snap.get("brightness"),
+            }
+            if state and state.state not in _GONE and not _same(_value(state), left):
+                room["hand_changed"] = list({*room["hand_changed"], entity_id})
+
+    def _reuse(self, room: dict[str, Any]) -> None:
+        """A TV starts in a room still waiting to be restored. Keep the saved
+        state, except for lights changed since: those are saved afresh."""
+        self._note_changes(room)
+        for entity_id in room["hand_changed"]:
+            room["snapshot"].pop(entity_id, None)
+            room["perch_values"].pop(entity_id, None)
+        room["touched"] = [e for e in room["touched"] if e in room["snapshot"]]
+        room["hand_changed"], room["pending"] = [], False
+        self._resubscribe()
 
     async def _call(
         self, room_id: str, domain: str, service: str, data: dict[str, Any]

@@ -951,7 +951,7 @@ async def slow_stop(hass, lights, ws):
         async with asyncio.timeout(2):
             assert await play(ws, "stopped", cid=20) == APPLIED
     hass.services.async_register("light", "turn_on", lights._turn_on)
-    assert lights.level("light.lamp") == ("on", PCT10)
+    assert lights.level("light.lamp")[1] != 255  # still dimmed
 
 
 async def test_a_second_stop_finishes_a_slow_restore(  # noqa: F811
@@ -1004,4 +1004,42 @@ async def test_a_slow_restore_is_finished_after_a_restart(  # noqa: F811
     ws = await connect(client, world.tv_a)
     await play(ws, "stopped", cid=21)
     assert lights.level(world.bulb) == ("on", 150 if changed else 200)
+    assert lights.level(world.lamp) == ("on", 255)
+
+
+@pytest.mark.parametrize("scene", [False, True])
+async def test_the_next_film_manages_lights_switched_by_hand_in_between(  # noqa: F811
+    hass, client, world, lights, scene
+):
+    if scene:
+        set_scenes(hass, world, movie="scene.movie_night")
+        await hass.async_block_till_done()
+    changed = world.lamp if scene else world.bulb
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    with patch("custom_components.perch.moods.HAND_CHANGE_GRACE", -1):
+        lights.set(changed, False)
+        lights.set(changed, True, 150)
+        await hass.async_block_till_done()
+    await play(ws, "playing", cid=21)
+    assert lights.level(changed) == ("on", 20 if scene else PCT10)
+    await play(ws, "stopped", cid=22)
+    assert lights.level(changed) == ("on", 150)
+
+
+async def test_the_next_film_keeps_a_change_made_during_a_restart(  # noqa: F811
+    hass, client, world, lights
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    lights.set(world.bulb, True, 150)
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done()
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing", cid=21)
+    await play(ws, "stopped", cid=22)
+    assert lights.level(world.bulb) == ("on", 150)
     assert lights.level(world.lamp) == ("on", 255)
