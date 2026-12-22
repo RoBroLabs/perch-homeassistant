@@ -12,6 +12,12 @@ Proposed as 0.2.0. Needs Perch app support (WP-55 and WP-66) to be useful.
 - Tell my phone: the TV can ask Perch to tell the household's phones that a request is ready to watch. The admin picks the phones; the wording is fixed; the title's name is included only if the admin allows it. Once per title, 10 an hour per TV and 30 an hour in all.
 - Protocol: `perch/let_in` is no longer reserved, with a new `disabled` refusal and the seal defined in `protocol/README.md` and `protocol/vectors/let_in.json`. New `perch/notify` command and `notify_available` in the manifest. A 0.1.x app, which never sends these, keeps working.
 
+### Fixed
+- A slow or hung light integration no longer holds up every TV: the mood engine gives up on a light or scene call after 10 seconds.
+- Light changes are sent to the TV in one push, gathered over 0.2 seconds, and the TV's scope is no longer rebuilt for every push.
+- Two rooms that share a light used by a Movie night or Paused scene no longer overwrite each other's saved light state.
+- Damaged entries in the saved room data are ignored, with one log line.
+
 ## [0.1.2] - 2026-11-17
 
 ### Removed
