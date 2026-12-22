@@ -31,5 +31,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install "homeassistant==${{ matrix.ha }}" "pytest-homeassistant-custom-component==${{ matrix.phacc }}" "jsonschema==4.25.1"
+      # habluetooth 10 breaks the Home Assistant test plugin; drop this pin once the plugin works with it.
+      - run: pip install "homeassistant==${{ matrix.ha }}" "pytest-homeassistant-custom-component==${{ matrix.phacc }}" "jsonschema==4.25.1" "habluetooth==9.0.0"
       - run: pytest -q

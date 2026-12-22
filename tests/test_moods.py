@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 from types import MappingProxyType
+from unittest.mock import patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -766,3 +767,300 @@ async def test_clearing_a_tvs_room_releases_its_leases(  # noqa: F811
     )
     await hass.async_block_till_done(wait_background_tasks=True)
     untouched(lights, world)
+
+
+# --- slow light integrations ---------------------------------------------------------
+
+
+async def test_a_hung_light_call_does_not_hold_up_other_tvs(  # noqa: F811
+    hass, client, world, lights, caplog
+):
+    async def hung(call):
+        await asyncio.Event().wait()
+
+    hass.services.async_register("light", "turn_on", hung)
+    moods = get_runtime(hass).moods
+    scope_a = build_scope(hass, world.entry, "tv_a")
+    scope_b = build_scope(hass, world.entry, "tv_b")
+    with patch("custom_components.perch.moods.MOOD_CALL_TIMEOUT", 0.05, create=True):
+        for scope in (scope_a, scope_b):
+            async with asyncio.timeout(2):
+                result = await moods.async_playback(scope, "playing", "film", True)
+            assert result == APPLIED
+    assert "light.turn_on took too long" in caplog.text
+
+
+# --- a scene light shared by two rooms ----------------------------------------------
+
+
+@pytest.fixture
+async def shared(hass, world, lights):  # noqa: F811
+    """The movie scene's lamp is in the lounge, and both TVs use the scene."""
+    set_scenes(hass, world, movie="scene.movie_night")
+    await hass.async_block_till_done()
+    lights.set(world.light_b, True, 180)  # the kitchen's own light
+    await hass.async_block_till_done()
+    return lights
+
+
+@pytest.mark.parametrize("first_to_stop", ["a", "b"])
+async def test_shared_scene_light_is_restored_by_the_last_room(  # noqa: F811
+    client, world, shared, first_to_stop
+):
+    ws = {"a": await connect(client, world.tv_a), "b": await connect(client, world.tv_b)}
+    await play(ws["a"], "playing")
+    await play(ws["b"], "playing")
+    last = "b" if first_to_stop == "a" else "a"
+    await play(ws[first_to_stop], "stopped", cid=10)
+    assert shared.level(world.lamp) == ("on", 20)  # the other room is watching
+    await play(ws[last], "stopped", cid=11)
+    assert shared.level(world.lamp) == ("on", 255)
+    assert shared.level(world.light_b) == ("on", 180)
+
+
+async def test_a_room_that_never_used_the_light_does_not_hold_it(  # noqa: F811
+    client, world, shared
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_a, "playing")
+    await play(ws_b, "playing", "episode")  # no scene in the kitchen
+    await play(ws_a, "stopped", cid=10)
+    assert shared.level(world.lamp) == ("on", 255)
+    await play(ws_b, "stopped", "episode", cid=11)
+    assert shared.level(world.lamp) == ("on", 255)
+
+
+async def test_pausing_one_room_does_not_lift_the_others_light(  # noqa: F811
+    client, world, shared
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_b, "playing", "episode")  # holds the lamp without touching it
+    await play(ws_a, "playing")
+    await play(ws_b, "paused", "episode", cid=10)
+    assert shared.level(world.lamp) == ("on", 20)
+    assert shared.level(world.light_b) == ("on", PCT50)
+
+
+async def test_hand_change_to_a_shared_light_is_kept_by_both_rooms(  # noqa: F811
+    hass, client, world, shared, freezer
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_a, "playing")
+    await play(ws_b, "playing")
+    freezer.tick(30)  # past the hand-change grace window
+    shared.set(world.lamp, True, 150)
+    await hass.async_block_till_done()
+    await play(ws_a, "stopped", cid=10)
+    await play(ws_b, "stopped", cid=11)
+    assert shared.level(world.lamp) == ("on", 150)
+
+
+async def test_a_room_starting_after_a_hand_change_keeps_the_new_value(  # noqa: F811
+    hass, client, world, shared, freezer
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_a, "playing")
+    freezer.tick(30)
+    shared.set(world.lamp, True, 150)
+    await hass.async_block_till_done()
+    await play(ws_b, "playing")
+    await play(ws_b, "stopped", cid=10)
+    await play(ws_a, "stopped", cid=11)
+    assert shared.level(world.lamp) == ("on", 150)
+
+
+# --- damaged saved data --------------------------------------------------------------
+
+
+async def test_bad_saved_entries_are_ignored_with_one_log_line(  # noqa: F811
+    hass, hass_storage, client, world, lights, caplog
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    data = hass_storage["perch.moods"]["data"]
+    room = data["rooms"][world.tv_a.room]
+    room["tvs"]["tv_x"] = 7
+    room["snapshot"]["light.broken"] = "on"
+    room["snapshot"]["switch.fan"] = {"state": "on"}
+    room["snapshot"][world.bulb]["brightness"] = "full"
+    room["perch_values"][world.dimlamp] = [1]
+    room["hand_changed"] = [4]
+    room["touched"] = "all"
+    room["mood"] = ["film"]
+    data["rooms"]["junk"] = "junk"
+    data["rooms"]["empty"] = {"tvs": 3, "snapshot": [], "perch_values": None}
+    data["skip"] = {"tv_b": 5, "tv_c": "2099-01-01T00:00:00"}
+    caplog.clear()
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done()
+    warnings = [
+        r for r in caplog.records
+        if r.name == "custom_components.perch.moods" and r.levelname == "WARNING"
+    ]
+    assert len(warnings) == 1
+    assert "damaged" in warnings[0].getMessage()
+    moods = get_runtime(hass).moods
+    assert moods.known_tvs() == {"tv_a"}
+    ws = await connect(client, world.tv_a)
+    assert await play(ws, "stopped", cid=10) == APPLIED
+    assert lights.level(world.lamp) == ("on", 255)
+    assert lights.level(world.bulb) == ("on", PCT10)  # its saved entry was bad
+
+
+@pytest.mark.parametrize("stored", [["junk"], {"rooms": [], "skip": "no"}])
+async def test_saved_data_of_the_wrong_shape_still_loads(  # noqa: F811
+    hass, hass_storage, client, world, lights, stored
+):
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    hass_storage["perch.moods"]["data"] = stored
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done()
+    ws = await connect(client, world.tv_a)
+    assert await play(ws, "playing") == APPLIED
+
+
+async def test_a_room_claims_a_light_already_dimmed_by_another_rooms_scene(  # noqa: F811
+    client, world, shared
+):
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_b, "playing")  # the kitchen's scene dims the lounge lamp
+    await play(ws_a, "playing", "episode")
+    await play(ws_b, "stopped", cid=10)
+    assert shared.level(world.lamp) == ("on", 20)  # the lounge is still watching
+    await play(ws_a, "stopped", "episode", cid=11)
+    assert shared.level(world.lamp) == ("on", 255)
+
+
+# --- a restore that does not finish in time ------------------------------------------
+
+
+async def slow_stop(hass, lights, ws):
+    """A stop whose restore is given up on: the light service hangs."""
+
+    async def hung(call):
+        await asyncio.Event().wait()
+
+    hass.services.async_register("light", "turn_on", hung)
+    with patch("custom_components.perch.moods.MOOD_CALL_TIMEOUT", 0.05):
+        async with asyncio.timeout(2):
+            assert await play(ws, "stopped", cid=20) == APPLIED
+    hass.services.async_register("light", "turn_on", lights._turn_on)
+    assert lights.level("light.lamp")[1] != 255  # still dimmed
+
+
+async def test_a_second_stop_finishes_a_slow_restore(  # noqa: F811
+    hass, client, world, lights
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    await play(ws, "stopped", cid=21)
+    untouched(lights, world)
+
+
+async def test_a_retried_restore_leaves_a_hand_change(  # noqa: F811
+    hass, client, world, lights
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    with patch("custom_components.perch.moods.HAND_CHANGE_GRACE", -1):
+        lights.set(world.bulb, True, 150)
+        await hass.async_block_till_done()
+    await play(ws, "stopped", cid=21)
+    assert lights.level(world.bulb) == ("on", 150)
+    assert lights.level(world.lamp) == ("on", 255)
+
+
+async def test_a_new_episode_after_a_slow_restore_keeps_the_saved_state(  # noqa: F811
+    hass, client, world, lights
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    await play(ws, "playing", "episode", cid=21)
+    await play(ws, "stopped", "episode", cid=22)
+    untouched(lights, world)
+
+
+@pytest.mark.parametrize("changed", [False, True])
+async def test_a_slow_restore_is_finished_after_a_restart(  # noqa: F811
+    hass, client, world, lights, changed
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    if changed:  # nobody is listening, so only the retry's own check can see it
+        lights.set(world.bulb, True, 150)
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done()
+    ws = await connect(client, world.tv_a)
+    await play(ws, "stopped", cid=21)
+    assert lights.level(world.bulb) == ("on", 150 if changed else 200)
+    assert lights.level(world.lamp) == ("on", 255)
+
+
+@pytest.mark.parametrize("scene", [False, True])
+async def test_the_next_film_manages_lights_switched_by_hand_in_between(  # noqa: F811
+    hass, client, world, lights, scene
+):
+    if scene:
+        set_scenes(hass, world, movie="scene.movie_night")
+        await hass.async_block_till_done()
+    changed = world.lamp if scene else world.bulb
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    with patch("custom_components.perch.moods.HAND_CHANGE_GRACE", -1):
+        lights.set(changed, False)
+        lights.set(changed, True, 150)
+        await hass.async_block_till_done()
+    await play(ws, "playing", cid=21)
+    assert lights.level(changed) == ("on", 20 if scene else PCT10)
+    await play(ws, "stopped", cid=22)
+    assert lights.level(changed) == ("on", 150)
+
+
+async def test_the_next_film_keeps_a_change_made_during_a_restart(  # noqa: F811
+    hass, client, world, lights
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    await slow_stop(hass, lights, ws)
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    lights.set(world.bulb, True, 150)
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done()
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing", cid=21)
+    await play(ws, "stopped", cid=22)
+    assert lights.level(world.bulb) == ("on", 150)
+    assert lights.level(world.lamp) == ("on", 255)
+
+
+async def test_a_light_that_raises_does_not_block_other_rooms(  # noqa: F811
+    hass, client, world, lights
+):
+    lights.set(world.light_b, True, 180)
+    await hass.async_block_till_done()
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_a, "playing")
+    await play(ws_b, "playing")
+
+    async def broken_lounge(call):
+        if world.lamp in lights._ids(call):
+            raise ValueError("bulb says no")
+        lights._turn_on(call)
+
+    hass.services.async_register("light", "turn_on", broken_lounge)
+    assert await play(ws_a, "stopped", cid=10) == APPLIED
+    assert await play(ws_b, "stopped", cid=11) == APPLIED
+    assert lights.level(world.light_b) == ("on", 180)

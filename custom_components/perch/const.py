@@ -13,6 +13,7 @@ AUTH_LABEL = b"perch-auth-v2"
 PROTOCOL_VERSION = 1
 COMPANION_VERSION = "0.2.0"
 AUTH_TIMEOUT = 10
+STATE_PUSH_DELAY = 0.2  # seconds light changes are gathered before one push
 HEARTBEAT = 30
 CLOSE_AUTH_INVALID = 4001
 CLOSE_REVOKED = 4003
@@ -59,6 +60,7 @@ MOOD_PAUSED_PCT = 50
 # a Perch service call in which changes from other contexts are not hand changes.
 HAND_CHANGE_TOLERANCE = 5
 HAND_CHANGE_GRACE = 10
+MOOD_CALL_TIMEOUT = 10  # seconds per service call, made while the lock is held
 STORE_KEY = "perch.moods"
 STORE_VERSION = 1
 # The longest a skip-tonight may reach ahead.

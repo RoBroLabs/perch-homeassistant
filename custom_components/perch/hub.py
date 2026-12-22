@@ -2,6 +2,10 @@
 
 Subscriptions live per socket and die with it. Every push is resolved from the
 TV bound to the socket, so a TV only ever hears about its own scope.
+
+Light changes are gathered for STATE_PUSH_DELAY seconds and sent as one push.
+A TV's scope is cached for pushes only (commands always build it afresh) and
+dropped when the entry or the entity, device or area registry changes.
 """
 
 from __future__ import annotations
@@ -14,13 +18,19 @@ from aiohttp import web
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_STATE_CHANGED
-from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_state_change_event,
+)
 from homeassistant.util import dt as dt_util
 
 from .commands import TOPICS, light_state
-from .const import CONF_DOORBELL
-from .scope import build_scope
+from .const import CONF_DOORBELL, STATE_PUSH_DELAY
+from .scope import TvScope, build_scope
 
 _LOGGER = logging.getLogger(__name__)
 _IGNORED = ("unavailable", "unknown")
@@ -43,6 +53,10 @@ class PushHub:
         self._doorbell: str | None = None
         self._unsub_doorbell = None
         self._unsub_lights = None
+        self._unsub_registries: list[CALLBACK_TYPE] = []
+        self._scopes: dict[str, TvScope | None] = {}
+        self._changed: set[str] = set()  # lights waiting for the next push
+        self._cancel_flush: CALLBACK_TYPE | None = None
 
     @callback
     def async_start(self) -> None:
@@ -51,6 +65,14 @@ class PushHub:
             self._light_changed,
             event_filter=_is_light,
         )
+        self._unsub_registries = [
+            self.hass.bus.async_listen(event_type, self._registry_changed)
+            for event_type in (
+                er.EVENT_ENTITY_REGISTRY_UPDATED,
+                dr.EVENT_DEVICE_REGISTRY_UPDATED,
+                ar.EVENT_AREA_REGISTRY_UPDATED,
+            )
+        ]
         self.rearm()
 
     @callback
@@ -58,6 +80,14 @@ class PushHub:
         if self._unsub_lights:
             self._unsub_lights()
             self._unsub_lights = None
+        for unsub in self._unsub_registries:
+            unsub()
+        self._unsub_registries = []
+        if self._cancel_flush:
+            self._cancel_flush()
+            self._cancel_flush = None
+        self._changed.clear()
+        self._scopes.clear()
         self._disarm()
         self._subs.clear()
 
@@ -83,8 +113,18 @@ class PushHub:
     @callback
     def entry_changed(self) -> None:
         """Options or subentries changed: re-arm and tell every subscriber."""
+        self._scopes.clear()
         self.rearm()
         self._push_all("manifest", lambda tv_id: {})
+
+    @callback
+    def _registry_changed(self, event: Event) -> None:
+        self._scopes.clear()
+
+    def _scope(self, tv_id: str) -> TvScope | None:
+        if tv_id not in self._scopes:
+            self._scopes[tv_id] = build_scope(self.hass, self.entry, tv_id)
+        return self._scopes[tv_id]
 
     @callback
     def subscribe(
@@ -118,7 +158,7 @@ class PushHub:
         entity_id = new.entity_id
 
         def data(tv_id: str) -> dict[str, Any] | None:
-            scope = build_scope(self.hass, self.entry, tv_id)
+            scope = self._scope(tv_id)
             if scope is None or scope.doorbell != entity_id:
                 return None
             return {"camera_id": scope.doorbell_camera, "rang_at": rang_at}
@@ -127,13 +167,23 @@ class PushHub:
 
     @callback
     def _light_changed(self, event: Event) -> None:
-        entity_id = event.data["entity_id"]
+        self._changed.add(event.data["entity_id"])
+        # Not restarted by later changes, so a busy light cannot hold the push back.
+        if self._cancel_flush is None:
+            self._cancel_flush = async_call_later(
+                self.hass, STATE_PUSH_DELAY, self._flush_lights
+            )
+
+    @callback
+    def _flush_lights(self, _now: datetime) -> None:
+        self._cancel_flush = None
+        changed, self._changed = self._changed, set()
 
         def data(tv_id: str) -> dict[str, Any] | None:
-            scope = build_scope(self.hass, self.entry, tv_id)
-            if scope is None or entity_id not in scope.lights:
+            scope = self._scope(tv_id)
+            if scope is None or not (mine := changed & scope.lights):
                 return None
-            return {"lights": [light_state(self.hass, entity_id)]}
+            return {"lights": [light_state(self.hass, e) for e in sorted(mine)]}
 
         self._push_all("states", data)
 

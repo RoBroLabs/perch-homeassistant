@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from unittest.mock import patch
 
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+
+from custom_components.perch.scope import build_scope
 
 from .fakes import setup_lights
 from .schema import validate
@@ -160,3 +166,84 @@ async def test_subscriptions_dropped_on_close(hass, client, world):
             break
         await asyncio.sleep(0.05)
     assert not hub._subs
+
+
+# --- coalescing and the cached scope -------------------------------------------------
+
+
+async def test_quick_changes_arrive_as_one_states_push(hass, client, world):
+    second = _ent(hass, "light", "strip", world.tv_a.room, state="off")
+    await hass.async_block_till_done()
+    ws = await connect(client, world.tv_a)
+    await cmd(ws, 3, "perch/subscribe", topics=["states"])
+    hass.states.async_set(world.light_a, "on", {"brightness": 51})
+    hass.states.async_set(second, "on")
+    hass.states.async_set(world.light_a, "on", {"brightness": 102})
+    frame = await recv(ws, "EventFrame")
+    validate("StatesEventFrame", frame)
+    assert frame["event"]["data"]["lights"] == [
+        {"id": world.light_a, "on": True, "brightness": 40, "available": True},
+        {"id": second, "on": True, "brightness": None, "available": True},
+    ]
+    await _no_frame(ws)
+
+
+async def test_the_scope_is_built_once_for_many_pushes(hass, client, world):
+    ws = await connect(client, world.tv_a)
+    await cmd(ws, 3, "perch/subscribe", topics=["states"])
+    with patch(
+        "custom_components.perch.hub.build_scope", wraps=build_scope
+    ) as built:
+        for brightness in (10, 20, 30):
+            hass.states.async_set(world.light_a, "on", {"brightness": brightness})
+            await recv(ws, "EventFrame")
+    assert built.call_count == 1
+
+
+async def test_a_light_moved_out_of_the_room_is_no_longer_pushed(hass, client, world):
+    ws = await connect(client, world.tv_a)
+    await cmd(ws, 3, "perch/subscribe", topics=["states"])
+    hass.states.async_set(world.light_a, "on", {"brightness": 51})
+    await recv(ws, "EventFrame")
+    er.async_get(hass).async_update_entity(world.light_a, area_id=world.tv_b.room)
+    hass.states.async_set(world.light_a, "on", {"brightness": 102})
+    await _no_frame(ws)
+
+
+async def test_a_light_whose_device_moves_in_is_pushed(hass, client, world):
+    config = MockConfigEntry(domain="test")
+    config.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(
+        config_entry_id=config.entry_id, identifiers={("test", "dev")}
+    )
+    devices.async_update_device(device.id, area_id=world.tv_b.room)
+    registry = er.async_get(hass)
+    light = registry.async_get_or_create(
+        "light", "test", "desk", device_id=device.id, suggested_object_id="desk"
+    ).entity_id
+    ws = await connect(client, world.tv_a)
+    await cmd(ws, 3, "perch/subscribe", topics=["states"])
+    hass.states.async_set(light, "on")
+    await _no_frame(ws)
+    devices.async_update_device(device.id, area_id=world.tv_a.room)
+    hass.states.async_set(light, "off")
+    frame = await recv(ws, "EventFrame")
+    assert frame["event"]["data"]["lights"][0]["id"] == light
+
+
+async def test_a_tv_given_another_room_gets_that_rooms_lights(hass, client, world):
+    ws = await connect(client, world.tv_a)
+    await cmd(ws, 3, "perch/subscribe", topics=["states"])
+    hass.states.async_set(world.light_a, "on", {"brightness": 51})
+    await recv(ws, "EventFrame")
+    sub = next(s for s in world.entry.subentries.values() if s.data["tv_id"] == "tv_a")
+    kitchen = world.tv_b.room
+    hass.config_entries.async_update_subentry(
+        world.entry, sub, data={**sub.data, "room_id": kitchen, "rooms": [kitchen]}
+    )
+    await hass.async_block_till_done()
+    hass.states.async_set(world.light_a, "on", {"brightness": 102})
+    hass.states.async_set(world.light_b, "on", {"brightness": 102})
+    frame = await recv(ws, "EventFrame")
+    assert [light["id"] for light in frame["event"]["data"]["lights"]] == [world.light_b]
