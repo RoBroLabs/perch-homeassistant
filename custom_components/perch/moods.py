@@ -35,7 +35,6 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Context, Event, HomeAssistant, State, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
     EventStateChangedData,
     async_call_later,
@@ -641,7 +640,7 @@ class MoodEngine:
             done = True
         except TimeoutError:
             _LOGGER.warning("Perch gave up: %s.%s took too long", domain, service)
-        except HomeAssistantError as err:
+        except Exception as err:  # noqa: BLE001 - whatever a light integration raises
             _LOGGER.warning("Perch could not call %s.%s: %s", domain, service, err)
         self._last_call[room_id] = time.monotonic()
         return done

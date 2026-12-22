@@ -1043,3 +1043,24 @@ async def test_the_next_film_keeps_a_change_made_during_a_restart(  # noqa: F811
     await play(ws, "stopped", cid=22)
     assert lights.level(world.bulb) == ("on", 150)
     assert lights.level(world.lamp) == ("on", 255)
+
+
+async def test_a_light_that_raises_does_not_block_other_rooms(  # noqa: F811
+    hass, client, world, lights
+):
+    lights.set(world.light_b, True, 180)
+    await hass.async_block_till_done()
+    ws_a = await connect(client, world.tv_a)
+    ws_b = await connect(client, world.tv_b)
+    await play(ws_a, "playing")
+    await play(ws_b, "playing")
+
+    async def broken_lounge(call):
+        if world.lamp in lights._ids(call):
+            raise ValueError("bulb says no")
+        lights._turn_on(call)
+
+    hass.services.async_register("light", "turn_on", broken_lounge)
+    assert await play(ws_a, "stopped", cid=10) == APPLIED
+    assert await play(ws_b, "stopped", cid=11) == APPLIED
+    assert lights.level(world.light_b) == ("on", 180)
