@@ -871,3 +871,54 @@ async def test_a_room_starting_after_a_hand_change_keeps_the_new_value(  # noqa:
     await play(ws_b, "stopped", cid=10)
     await play(ws_a, "stopped", cid=11)
     assert shared.level(world.lamp) == ("on", 150)
+
+
+# --- damaged saved data --------------------------------------------------------------
+
+
+async def test_bad_saved_entries_are_ignored_with_one_log_line(  # noqa: F811
+    hass, hass_storage, client, world, lights, caplog
+):
+    ws = await connect(client, world.tv_a)
+    await play(ws, "playing")
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    data = hass_storage["perch.moods"]["data"]
+    room = data["rooms"][world.tv_a.room]
+    room["tvs"]["tv_x"] = 7
+    room["snapshot"]["light.broken"] = "on"
+    room["snapshot"]["switch.fan"] = {"state": "on"}
+    room["snapshot"][world.bulb]["brightness"] = "full"
+    room["perch_values"][world.dimlamp] = [1]
+    room["hand_changed"] = [4]
+    room["touched"] = "all"
+    room["mood"] = ["film"]
+    data["rooms"]["junk"] = "junk"
+    data["rooms"]["empty"] = {"tvs": 3, "snapshot": [], "perch_values": None}
+    data["skip"] = {"tv_b": 5, "tv_c": "2099-01-01T00:00:00"}
+    caplog.clear()
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done()
+    warnings = [
+        r for r in caplog.records
+        if r.name == "custom_components.perch.moods" and r.levelname == "WARNING"
+    ]
+    assert len(warnings) == 1
+    assert "damaged" in warnings[0].getMessage()
+    moods = get_runtime(hass).moods
+    assert moods.known_tvs() == {"tv_a"}
+    ws = await connect(client, world.tv_a)
+    assert await play(ws, "stopped", cid=10) == APPLIED
+    assert lights.level(world.lamp) == ("on", 255)
+    assert lights.level(world.bulb) == ("on", PCT10)  # its saved entry was bad
+
+
+@pytest.mark.parametrize("stored", [["junk"], {"rooms": [], "skip": "no"}])
+async def test_saved_data_of_the_wrong_shape_still_loads(  # noqa: F811
+    hass, hass_storage, client, world, lights, stored
+):
+    assert await hass.config_entries.async_unload(world.entry.entry_id)
+    hass_storage["perch.moods"]["data"] = stored
+    assert await hass.config_entries.async_setup(world.entry.entry_id)
+    await hass.async_block_till_done()
+    ws = await connect(client, world.tv_a)
+    assert await play(ws, "playing") == APPLIED

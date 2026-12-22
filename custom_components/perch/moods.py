@@ -62,6 +62,14 @@ _LOGGER = logging.getLogger(__name__)
 
 _GONE = ("unavailable", "unknown")
 _MAX_CONTEXTS = 500
+# How many numbers each list-valued colour attribute holds.
+_COLOUR_SIZE = {
+    "hs_color": 2,
+    "rgb_color": 3,
+    "rgbw_color": 4,
+    "rgbww_color": 5,
+    "xy_color": 2,
+}
 # The colour attribute that goes with each colour mode.
 _COLOUR_ATTR = {
     "color_temp": "color_temp_kelvin",
@@ -121,6 +129,105 @@ def _new_room() -> dict[str, Any]:
     }
 
 
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _is_light_id(value: Any) -> bool:
+    return isinstance(value, str) and value.startswith("light.")
+
+
+def _good_snapshot(value: Any) -> bool:
+    """A saved light that `scene.apply` can take."""
+    if not isinstance(value, dict) or value.get("state") not in ("on", "off"):
+        return False
+    for key, item in value.items():
+        if key in ("brightness", "color_temp_kelvin"):
+            if not _is_number(item):
+                return False
+        elif key == "color_mode":
+            if not isinstance(item, str):
+                return False
+        elif key in _COLOUR_SIZE:
+            if not (
+                isinstance(item, list)
+                and len(item) == _COLOUR_SIZE[key]
+                and all(_is_number(n) for n in item)
+            ):
+                return False
+        elif key != "state":
+            return False
+    return True
+
+
+def _good_value(value: Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and isinstance(value.get("on"), bool)
+        and "brightness" in value
+        and (value["brightness"] is None or _is_number(value["brightness"]))
+    )
+
+
+def _good_time(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = dt_util.parse_datetime(value)
+    except ValueError:
+        return False
+    return parsed is not None and parsed.tzinfo is not None
+
+
+def _load_room(raw: Any) -> tuple[dict[str, Any] | None, int]:
+    """A saved room with its bad entries left out, and how many there were.
+    None if nothing is left that could ever restore it."""
+    if not isinstance(raw, dict):
+        return None, 1
+    room = _new_room()
+    bad = 0
+
+    def pairs(key: str, good: Callable[[Any, Any], bool]) -> dict[str, Any]:
+        nonlocal bad
+        value = raw.get(key, {})
+        if not isinstance(value, dict):
+            bad += 1
+            return {}
+        kept = {k: v for k, v in value.items() if good(k, v)}
+        bad += len(value) - len(kept)
+        return kept
+
+    def lights(key: str, default: list[str]) -> list[str]:
+        nonlocal bad
+        value = raw.get(key, default)
+        if not isinstance(value, list):
+            bad += 1
+            return []
+        kept = [e for e in value if _is_light_id(e)]
+        bad += len(value) - len(kept)
+        return kept
+
+    room["tvs"] = pairs("tvs", lambda _, v: v in ("playing", "paused"))
+    room["snapshot"] = pairs(
+        "snapshot", lambda k, v: _is_light_id(k) and _good_snapshot(v)
+    )
+    room["perch_values"] = pairs(
+        "perch_values", lambda k, v: _is_light_id(k) and _good_value(v)
+    )
+    room["hand_changed"] = lights("hand_changed", [])
+    # Data saved by an earlier version has no `touched`.
+    room["touched"] = [
+        e for e in lights("touched", list(room["perch_values"])) if e in room["snapshot"]
+    ]
+    if raw.get("mood") in (None, "film", "episode", "paused"):
+        room["mood"] = raw.get("mood")
+    else:
+        bad += 1
+    if not room["tvs"]:
+        return None, bad + 1
+    return room, bad
+
+
 class MoodEngine:
     """Room leases, snapshot, apply, restore and hand-change tracking."""
 
@@ -144,21 +251,23 @@ class MoodEngine:
     async def async_load(self) -> None:
         """Read the store; every lease held across a restart gets a fresh timer."""
         data = await self._store.async_load() or {}
-        rooms = data.get("rooms")
-        if isinstance(rooms, dict):
-            for room_id, raw in rooms.items():
-                if not isinstance(raw, dict):
-                    continue
-                room = _new_room()
-                for key in room:
-                    if key in raw:
-                        room[key] = raw[key]
-                if "touched" not in raw:  # saved by an earlier version
-                    room["touched"] = list(room["perch_values"])
+        bad = 0
+        if not isinstance(data, dict):
+            data, bad = {}, 1
+        rooms, skip = data.get("rooms", {}), data.get("skip", {})
+        if not isinstance(rooms, dict):
+            rooms, bad = {}, bad + 1
+        if not isinstance(skip, dict):
+            skip, bad = {}, bad + 1
+        for room_id, raw in rooms.items():
+            room, dropped = _load_room(raw)
+            bad += dropped
+            if room is not None:
                 self._rooms[room_id] = room
-        skip = data.get("skip")
-        if isinstance(skip, dict):
-            self._skip = {k: v for k, v in skip.items() if isinstance(v, str)}
+        self._skip = {k: v for k, v in skip.items() if _good_time(v)}
+        bad += len(skip) - len(self._skip)
+        if bad:
+            _LOGGER.warning("Perch ignored %s damaged entries in its saved room data", bad)
         for tv_id in self._lease_tvs():
             self._start_timer(tv_id)
         self._resubscribe()
