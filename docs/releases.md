@@ -19,21 +19,19 @@ Update [the changelog](../CHANGELOG.md) in the same pull request.
 
 ## Freeze and check
 
-1. Perch PM checks that `main` is an ancestor of `release`. If needed, branch
-   from `release`, merge `main` there, resolve conflicts and return by pull request
-   with a merge commit. Carry patches back the same way. Never use `main` as
-   the source branch.
-2. Once the version and changelog are in place, Perch PM freezes `release`,
-   tells RoBroLabs Orchestrator to pause updates and opens one pull request
-   from `release` into `main`. Nothing else merges into `release` during the freeze.
+1. Check that `main` is an ancestor of `release`. If not, branch from `release`,
+   merge `main` there, resolve conflicts and return by pull request with a merge
+   commit. Carry patches back the same way. Never use `main` as the source branch.
+2. First finish steps 1 to 3 of the [release checklist](#release-checklist):
+   version, changelog and guides. Only then freeze `release`, pause automated
+   updates and open one pull request from `release` into `main`. Nothing else
+   merges into `release` during the freeze, so do not edit the guides after it.
 3. Identify the candidate by version and full commit SHA. Only publish a public
-   `X.Y.Z-rc.N` pre-release if outside testers need it and Robin approves.
-   Perch PM asks each reviewer directly, supplying the SHA and live version.
-   Code Reviewer uses a different model from the author. QA Engineer tests the
-   exact candidate. Documentation Keeper checks the guides, changelog and
-   versions. Release Manager gives Ready or Hold for that candidate and its
-   rollback plan. A changed commit needs review of the difference, a fresh
-   build, fresh tests and a new Ready.
+   `X.Y.Z-rc.N` pre-release if outside testers need it and a maintainer approves.
+   Someone other than the author reviews the change, the exact candidate is
+   tested, and the guides, changelog and versions are checked. The candidate is
+   then marked Ready or Hold, together with its rollback plan. A changed commit
+   needs review of the difference, a fresh build, fresh tests and a new Ready.
 
 `main` requires an up-to-date pull request with green `hacs`, `hassfest`,
 `pytest (HA 2026.8.3)`, `pytest (HA 2026.9.4)` and `pytest (HA 2026.10.4)`.
@@ -42,18 +40,34 @@ to update the required names and update this list.
 
 ## Publish and verify
 
-Robin approves the merge, publication and rollback separately. Robin merges
+A maintainer approves the merge, publication and rollback separately, and merges
 with a merge commit. Stop if the resulting tree differs from the frozen tree.
-Perch PM tells RoBroLabs Orchestrator when the freeze ends.
+End the freeze once merged.
 
-Perch PM arranges the `X.Y.Z` tag and GitHub release for HACS. Ship the tested
-files. Record the version, full commit, build ID if applicable, destination,
-checks, approvals, compatible Perch app and Home Assistant versions, previous
-good version and rollback steps. Perch PM asks Release Manager to verify the
-live HACS version against that record.
+Publish the `X.Y.Z` tag and GitHub release for HACS. Ship the tested files.
+Record the version, full commit, build ID if applicable, destination, checks,
+approval, compatible Perch app and Home Assistant versions, previous good version
+and rollback steps. Then check the live HACS version against that record.
 
 To roll back, withdraw the release to stop new installs. Tell existing users
 which older version to select in HACS. They must downgrade themselves.
+
+## Release checklist
+
+1. **Version:** set `X.Y.Z` in `custom_components/perch/manifest.json` and in
+   `COMPANION_VERSION` in `custom_components/perch/const.py`.
+2. **Changelog:** rename `Unreleased` to `[X.Y.Z] - YYYY-MM-DD`, using the planned
+   release date, and add a new empty `Unreleased` heading above it.
+3. **Guides:** remove "coming in" notes for features in this release and update
+   any mention of the current release.
+4. **Downgrade test:** install the candidate, downgrade to the previous good
+   version and check that Perch loads and paired TVs still work. Record both
+   versions, the Home Assistant version, the date and the result in the release
+   pull request.
+5. **Tag:** `X.Y.Z`, with no `v`, on the merge commit on `main` (urgent fixes
+   published from a patch branch: the tested commit on that branch).
+6. **Release notes:** copy that version's section of the changelog into the
+   GitHub release for the tag.
 
 ## Urgent fixes
 

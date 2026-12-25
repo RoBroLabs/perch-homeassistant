@@ -7,7 +7,7 @@ Perch needs no Home Assistant token. Everything below is done in the Home Assist
 ## Install
 
 1. Open your Home Assistant configuration folder.
-2. Copy the `custom_components/perch` folder of this repository into its `custom_components` folder (create that folder if it is missing). Copy only that folder, not `protocol/` or `tests/`.
+2. Open the [latest release](https://github.com/RoBroLabs/perch-homeassistant/releases/latest), download **Source code (zip)** under **Assets** and unzip it. Copy its `custom_components/perch` folder into your `custom_components` folder (create that folder if it is missing). Copy only that folder.
 3. Restart Home Assistant (Settings > System > Restart). Wait until `<your Home Assistant address>` answers again.
 
 ## Add the integration

@@ -1,7 +1,7 @@
 # Handover: what the Perch app must mirror for companion 0.2.0
 
-For WP-55 (let someone in from the doorbell overlay) and WP-66 (tell my phone when a request
-is ready, #122). The protocol change was made in this repository first; the app copies it.
+For letting someone in from the doorbell overlay, and telling my phone when a request
+is ready. The protocol change was made in this repository first; the app copies it.
 The protocol number stays `1`: everything is additive, and a 0.1.x companion answers
 `perch/let_in` with `not_supported_yet` and `perch/notify` with `unknown_command`.
 `auth_ok.companion_version` is `0.2.0` from this release.
