@@ -2,7 +2,7 @@
 
 The admin picks the `notify.*` services in options. The TV never names a service and
 never supplies wording: it picks a fixed kind, and the words are the companion's.
-The same helper sends the admin the let-in lockout notices.
+The same helper sends the admin the door unlock and lockout notices.
 """
 
 from __future__ import annotations
@@ -154,10 +154,10 @@ class PhoneNotifier:
         return True
 
     async def async_admin_notice(self, message: str) -> None:
-        """A notice for the admin (let-in lockouts). Never rate limited; a failure
+        """A notice for the admin (door unlocks and lockouts). Never rate limited; a failure
         is logged and otherwise ignored."""
         if not await self.async_send(message):
-            _LOGGER.warning("Perch has no phone to tell about let-in")
+            _LOGGER.warning("Perch has no phone to tell about the door")
 
     async def async_request_ready(
         self, tv_id: str, title_id: str, title_name: str | None

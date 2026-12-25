@@ -663,6 +663,14 @@
         "let_in_available": {
           "type": "boolean"
         },
+        "doors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Door"
+          },
+          "maxItems": 1,
+          "description": "The door this TV may unlock. Missing or empty means none."
+        },
         "notify_available": {
           "type": "boolean",
           "description": "True when the admin has set up phone notices for requests. Missing means false (companion 0.1.x)."
@@ -1276,9 +1284,7 @@
           "const": "perch/let_in"
         },
         "sealed_pin": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9+/]{102}==$",
-          "description": "Base64 of 76 bytes: ephPub(32) || nonce(12) || ciphertext(16) || tag(16). See the let-in seal in the protocol README."
+          "$ref": "#/$defs/Base64"
         }
       },
       "required": [
@@ -1286,7 +1292,8 @@
         "type",
         "sealed_pin"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-withdrawn": true
     },
     "LetInResult": {
       "type": "object",
@@ -1301,11 +1308,10 @@
             },
             {
               "enum": [
-                "disabled",
-                "not_allowed",
-                "locked_out",
                 "no_ring",
-                "wrong_pin"
+                "wrong_pin",
+                "locked_out",
+                "not_allowed"
               ]
             }
           ]
@@ -1315,7 +1321,8 @@
         "opened",
         "refusal"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-withdrawn": true
     },
     "LetInResultFrame": {
       "type": "object",
@@ -1339,7 +1346,8 @@
         "success",
         "result"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-withdrawn": true
     },
     "NotifyKind": {
       "enum": [
@@ -1429,6 +1437,166 @@
       ],
       "additionalProperties": false
     },
+    "Door": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "pin_required": {
+          "type": "boolean"
+        },
+        "mac": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{43}=$",
+          "description": "Base64 of the 32-byte door MAC for this connection. See the protocol README."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "pin_required",
+        "mac"
+      ],
+      "additionalProperties": false
+    },
+    "LockState": {
+      "enum": [
+        "unlocked",
+        "locked",
+        "jammed",
+        "unknown"
+      ]
+    },
+    "UnlockRefusal": {
+      "enum": [
+        "not_local",
+        "disabled",
+        "not_allowed",
+        "locked_out",
+        "no_ring",
+        "door_unavailable",
+        "lock_needs_code",
+        "wrong_pin"
+      ]
+    },
+    "UnlockCommandFrame": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/CommandId"
+        },
+        "type": {
+          "const": "perch/unlock"
+        },
+        "door_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "ring_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "sealed": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{102}==$",
+          "description": "Base64 of 76 bytes: ephPub(32) || nonce(12) || ciphertext(16) || tag(16). See the unlock seal in the protocol README."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "door_id",
+        "ring_id",
+        "sealed"
+      ],
+      "additionalProperties": false
+    },
+    "UnlockResult": {
+      "type": "object",
+      "properties": {
+        "opened": {
+          "type": "boolean"
+        },
+        "refusal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/UnlockRefusal"
+            }
+          ]
+        },
+        "lock_state": {
+          "$ref": "#/$defs/LockState"
+        },
+        "mac": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{43}=$",
+          "description": "Base64 of the 32-byte reply MAC. See the protocol README."
+        }
+      },
+      "required": [
+        "opened",
+        "refusal",
+        "lock_state",
+        "mac"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "opened": {
+              "const": true
+            },
+            "refusal": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "opened": {
+              "const": false
+            },
+            "refusal": {
+              "$ref": "#/$defs/UnlockRefusal"
+            },
+            "lock_state": {
+              "const": "unknown"
+            }
+          }
+        }
+      ]
+    },
+    "UnlockResultFrame": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/CommandId"
+        },
+        "type": {
+          "const": "result"
+        },
+        "success": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/UnlockResult"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "success",
+        "result"
+      ],
+      "additionalProperties": false
+    },
     "ResultFrame": {
       "oneOf": [
         {
@@ -1466,6 +1634,9 @@
         },
         {
           "$ref": "#/$defs/LetInResultFrame"
+        },
+        {
+          "$ref": "#/$defs/UnlockResultFrame"
         },
         {
           "$ref": "#/$defs/NotifyResultFrame"
@@ -1508,6 +1679,9 @@
           "$ref": "#/$defs/LetInCommandFrame"
         },
         {
+          "$ref": "#/$defs/UnlockCommandFrame"
+        },
+        {
           "$ref": "#/$defs/NotifyCommandFrame"
         }
       ]
@@ -1542,6 +1716,9 @@
                 },
                 "rang_at": {
                   "$ref": "#/$defs/Timestamp"
+                },
+                "ring_id": {
+                  "$ref": "#/$defs/Id"
                 }
               },
               "required": [

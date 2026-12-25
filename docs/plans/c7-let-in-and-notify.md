@@ -1,5 +1,8 @@
 # Plan: let-in and notify
 
+> Superseded in part, 25 December 2026: the let-in that runs a script (decision 1) was never released and is replaced
+> by unlocking one lock directly. The door PIN is on by default and can be turned off. See issue 11 and the guide.
+
 Covers two Perch app features: letting someone in from the doorbell overlay, and telling
 my phone when a request is ready.
 

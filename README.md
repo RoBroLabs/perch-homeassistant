@@ -47,14 +47,18 @@ Start on the TV first. A pairing lasts 5 minutes and works only on your home net
 - Show your doorbell camera on the TV when someone rings.
 - Give each TV its own scope, so one TV can see less than another.
 - Coming in 0.2.0, not in the current release: tell your phone when a request is ready to watch, if you switch it on.
-- Coming in 0.2.0, not in the current release: let someone in after a ring by running a script you choose, with a let-in PIN, on TVs you allow. Off by default.
+- Coming in 0.2.0, not in the current release: unlock one door after a ring, for parents, on TVs you allow. You choose the lock. It asks for a door PIN unless you turn that off, and it never locks the door again. Off until you add a lock. Read [what turning the PIN off means](https://github.com/RoBroLabs/perch-homeassistant/blob/main/docs/guide.md#turning-the-pin-off) first.
 
 What Perch never does:
 
 - Use anything outside a TV's scope.
 - Store a Home Assistant token on the TV.
 - Pair from outside your home network.
-- Use a lock itself. It runs only the scenes and scripts you allow, and a TV needs no PIN to run an allowed scene. A scene can contain anything, so keep locks and door openers out of scenes allowed for TVs. A scene set as Movie night or Paused also runs by itself, with no PIN, when a film starts or resumes, or playback pauses. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2. The only script is the let-in script, coming in 0.2.0, which Home Assistant runs only after a ring and with the right PIN.
+- Use any lock except the one you add, or lock a door. From 0.2.0 it can unlock that one lock, only after a ring. The current release, 0.1.2, cannot use a lock itself at all.
+
+Be careful with scenes. A scene can contain anything, and a TV needs no PIN to run an allowed scene, so keep locks and door openers out of scenes allowed for TVs. A scene set as Movie night or Paused also runs by itself, with no PIN, when a film starts or resumes, or playback pauses. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2.
+
+Everything runs inside this integration. It needs no script, automation or service outside it.
 
 ## Need more?
 

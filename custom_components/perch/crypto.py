@@ -1,6 +1,6 @@
-"""Pairing, auth and let-in crypto for the Perch companion. Uses only `cryptography`.
+"""Pairing, auth and door crypto for the Perch companion. Uses only `cryptography`.
 
-Checked byte for byte against the Perch protocol vectors in protocol/vectors/crypto.json. Nothing here logs or returns a secret
+Checked byte for byte against the Perch protocol vectors in protocol/vectors/. Nothing here logs or returns a secret
 other than to its caller.
 """
 
@@ -29,11 +29,13 @@ from .const import (
     BIND_LABEL,
     CRED_LABEL,
     FP_LABEL,
-    LET_IN_LABEL,
-    LET_IN_PIN_MAX,
-    LET_IN_PIN_MIN,
-    LET_IN_PLAIN_LEN,
-    LET_IN_SEALED_LEN,
+    DOOR_LABEL,
+    PIN_MAX,
+    PIN_MIN,
+    PIN_PLAIN_LEN,
+    UNLOCK_LABEL,
+    UNLOCK_REPLY_LABEL,
+    UNLOCK_SEALED_LEN,
 )
 
 _DUMMY_HASH = hashlib.sha256(b"perch-dummy-credential").hexdigest()
@@ -159,9 +161,11 @@ def seal_credential(
     return eph_pub + n + ChaCha20Poly1305(key).encrypt(n, credential, tv_pub)
 
 
-# --- let-in PIN ---------------------------------------------------------------
+# --- door PIN -----------------------------------------------------------------
 
-PIN_PATTERN = re.compile(rf"^[0-9]{{{LET_IN_PIN_MIN},{LET_IN_PIN_MAX}}}$")
+PIN_PATTERN = re.compile(rf"[0-9]{{{PIN_MIN},{PIN_MAX}}}")
+# What a seal may hold: all zero bytes (no PIN), or a PIN padded with zero bytes.
+_PLAIN = re.compile(rb"\x00*|[0-9]{%d,%d}\x00*" % (PIN_MIN, PIN_MAX))
 # scrypt cost for the stored PIN hash: about 16 MB and tens of milliseconds a check.
 PIN_N, PIN_R, PIN_P = 2**14, 8, 1
 _PIN_MAX_N = 2**17
@@ -169,7 +173,7 @@ _PIN_MAX_N = 2**17
 
 def valid_pin(pin: str) -> bool:
     """6 to 12 ASCII digits."""
-    return isinstance(pin, str) and PIN_PATTERN.match(pin) is not None
+    return isinstance(pin, str) and PIN_PATTERN.fullmatch(pin) is not None
 
 
 def _scrypt(pin: bytes, salt: bytes, n: int, r: int, p: int) -> bytes:
@@ -226,7 +230,60 @@ def verify_pin(pin: str | None, stored: str | None) -> bool:
     return bool(matches and good)
 
 
-def let_in_key(
+# --- door and unlock ----------------------------------------------------------
+
+
+def lp(text: str) -> bytes:
+    """uint16_be of the UTF-8 byte length, then the bytes."""
+    raw = text.encode()
+    return len(raw).to_bytes(2, "big") + raw
+
+
+def session_key(
+    label: bytes,
+    shared: bytes,
+    stored_hash: bytes,
+    challenge: bytes,
+    server_key: bytes,
+    tv_pub: bytes,
+) -> bytes:
+    """HKDF(ikm=shared||hash, salt=challenge, info=label||server_key||tvPub): the
+    door MAC and reply MAC keys. `shared` is X25519(tv static, server_key)."""
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=challenge,
+        info=label + server_key + tv_pub,
+    ).derive(shared + stored_hash)
+
+
+def door_mac(key: bytes, door_id: str, name: str, pin_required: bool) -> bytes:
+    """The advertised door's MAC, under the `perch-door-v1` session key."""
+    message = DOOR_LABEL + lp(door_id) + lp(name) + bytes([pin_required])
+    return hmac.new(key, message, hashlib.sha256).digest()
+
+
+def reply_mac(
+    key: bytes,
+    sealed: bytes,
+    command_id: int,
+    opened: bool,
+    refusal: str | None,
+    lock_state: str,
+) -> bytes:
+    """The unlock result's MAC, under the `perch-unlock-reply-v1` session key."""
+    message = (
+        UNLOCK_REPLY_LABEL
+        + sealed
+        + command_id.to_bytes(8, "big")
+        + bytes([opened])
+        + lp(refusal or "")
+        + lp(lock_state)
+    )
+    return hmac.new(key, message, hashlib.sha256).digest()
+
+
+def unlock_key(
     shared: bytes,
     static_shared: bytes,
     stored_hash: bytes,
@@ -243,67 +300,75 @@ def let_in_key(
         algorithm=hashes.SHA256(),
         length=32,
         salt=challenge,
-        info=LET_IN_LABEL + eph_pub + server_key + tv_pub,
+        info=UNLOCK_LABEL + eph_pub + server_key + tv_pub,
     ).derive(shared + static_shared + stored_hash)
 
 
-def let_in_aad(challenge: bytes, command_id: int) -> bytes:
-    """label || challenge || uint64_be(command id). The id must be 1 to 2^63-1."""
+def unlock_aad(challenge: bytes, command_id: int, door_id: str, ring_id: str) -> bytes:
+    """label || challenge || uint64_be(id) || lp(door_id) || lp(ring_id)."""
     if not 0 < command_id < 2**63:
         raise ValueError("command id")
-    return LET_IN_LABEL + challenge + command_id.to_bytes(8, "big")
+    return (
+        UNLOCK_LABEL + challenge + command_id.to_bytes(8, "big") + lp(door_id) + lp(ring_id)
+    )
 
 
-def seal_pin(
+def seal_unlock(
     pin: str,
     server_key: bytes,
     credential: bytes,
     challenge: bytes,
     tv_private: X25519PrivateKey,
     command_id: int,
+    door_id: str,
+    ring_id: str,
     *,
     ephemeral: X25519PrivateKey | None = None,
     aead_nonce: bytes | None = None,
+    plain: bytes | None = None,
 ) -> bytes:
-    """The TV's side, for tests and vectors: ephPub(32)||nonce(12)||ct(16)||tag(16)."""
-    if not valid_pin(pin):
-        raise ValueError("pin")
+    """The TV's side, for tests and vectors: ephPub(32)||nonce(12)||ct(16)||tag(16).
+
+    An empty `pin` seals all zero bytes. `plain` overrides the padded PIN.
+    """
     eph = ephemeral or X25519PrivateKey.generate()
     eph_pub = eph.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     server = X25519PublicKey.from_public_bytes(server_key)
-    shared = eph.exchange(server)
-    static_shared = tv_private.exchange(server)
     tv_pub = tv_private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-    key = let_in_key(
-        shared,
-        static_shared,
+    key = unlock_key(
+        eph.exchange(server),
+        tv_private.exchange(server),
         hashlib.sha256(credential).digest(),
         challenge,
         eph_pub,
         server_key,
         tv_pub,
     )
-    plain = pin.encode().ljust(LET_IN_PLAIN_LEN, b"\0")
+    if plain is None:
+        plain = pin.encode().ljust(PIN_PLAIN_LEN, b"\0")
     n = aead_nonce or os.urandom(12)
     return eph_pub + n + ChaCha20Poly1305(key).encrypt(
-        n, plain, let_in_aad(challenge, command_id)
+        n, plain, unlock_aad(challenge, command_id, door_id, ring_id)
     )
 
 
-def open_sealed_pin(
+def open_unlock(
     server_private: X25519PrivateKey,
     stored_hash: str,
     challenge: bytes,
     tv_pub: bytes,
     command_id: int,
+    door_id: str,
+    ring_id: str,
     sealed: bytes,
 ) -> str | None:
-    """The PIN inside `sealed`, or None if it does not open or is not a PIN.
+    """The PIN inside `sealed`, "" for none, or None if it does not open or holds
+    anything else.
 
-    None means the frame was not made by this TV for this connection and command;
-    it says nothing about the PIN.
+    None means the frame was not made by this TV for this connection, command,
+    door and ring, or is badly formed; it says nothing about the PIN.
     """
-    if len(sealed) != LET_IN_SEALED_LEN:
+    if len(sealed) != UNLOCK_SEALED_LEN:
         return None
     try:
         hash_raw = bytes.fromhex(stored_hash)
@@ -316,17 +381,14 @@ def open_sealed_pin(
     try:
         shared = server_private.exchange(X25519PublicKey.from_public_bytes(eph_pub))
         static_shared = server_private.exchange(X25519PublicKey.from_public_bytes(tv_pub))
-        key = let_in_key(
+        key = unlock_key(
             shared, static_shared, hash_raw, challenge, eph_pub, server_pub, tv_pub
         )
         plain = ChaCha20Poly1305(key).decrypt(
-            nonce, body, let_in_aad(challenge, command_id)
+            nonce, body, unlock_aad(challenge, command_id, door_id, ring_id)
         )
     except (InvalidTag, ValueError):
         return None
-    pin = plain.rstrip(b"\0")
-    try:
-        text = pin.decode("ascii")
-    except UnicodeDecodeError:
+    if not _PLAIN.fullmatch(plain):
         return None
-    return text if valid_pin(text) else None
+    return plain.rstrip(b"\0").decode("ascii")

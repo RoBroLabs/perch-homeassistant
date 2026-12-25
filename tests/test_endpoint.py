@@ -43,7 +43,7 @@ RESULT_DEFS = {
     "perch/light": "LightResultFrame",
     "perch/scene": "SceneResultFrame",
     "perch/notify": "NotifyResultFrame",
-    "perch/let_in": "LetInResultFrame",
+    "perch/unlock": "UnlockResultFrame",
 }
 
 
@@ -422,9 +422,9 @@ async def test_unknown_and_reserved_types(client, world):
     assert (await recv(ws, "ErrorResultFrame"))["error"]["code"] == "unknown_command"
     await ws.send_json({"id": 3, "type": "perch/unpair"})
     assert (await recv(ws, "ErrorResultFrame"))["error"]["code"] == "not_supported_yet"
-    # Let-in is built now: a seal that is not even the right size is refused.
+    # Let-in is withdrawn.
     await ws.send_json({"id": 4, "type": "perch/let_in", "sealed_pin": "AAAA"})
-    assert (await recv(ws, "ErrorResultFrame"))["error"]["code"] == "invalid_format"
+    assert (await recv(ws, "ErrorResultFrame"))["error"]["code"] == "not_supported_yet"
 
 
 async def test_two_tvs_never_reach_each_other(client, world):

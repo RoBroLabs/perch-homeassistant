@@ -2,7 +2,7 @@
 
 Perch for Home Assistant is the companion for Perch, the Apple TV app by RoBroLabs. It lets Perch show the rooms, lights, scenes and cameras you choose, dim the lights while you watch, and show your doorbell camera when someone rings. Each TV is paired once with a code shown on the screen, so no Home Assistant token is ever stored on the TV. It works on your home network by default.
 
-**Coming in 0.2.0:** [Tell my phone](#tell-my-phone) and [Let someone in](#let-someone-in) are not in the current release, 0.1.2. Everything this guide says about them applies from 0.2.0.
+**Coming in 0.2.0:** [Tell my phone](#tell-my-phone) and [Unlock the door](#unlock-the-door) are not in the current release, 0.1.2. Everything this guide says about them applies from 0.2.0.
 
 ## Requirements
 
@@ -58,14 +58,15 @@ Each TV has a scope: the rooms you give it and the cameras and scenes you chose 
 - Be told when your doorbell rings, with the doorbell camera if you chose one (see [Doorbell](#doorbell)).
 - Open snapshots and live views of the cameras in its scope.
 - Ask Perch to tell your phone when a request is ready to watch, if you switched that on (coming in 0.2.0, see [Tell my phone](#tell-my-phone)).
-- Ask Perch to run your let-in script after a ring, if you set it up and allowed that TV (coming in 0.2.0, see [Let someone in](#let-someone-in)).
+- Unlock the one door whose lock you added, after a ring, for a parent, if you allowed that TV (coming in 0.2.0, see [Unlock the door](#unlock-the-door)).
 
 **It cannot:**
 
 - Use Home Assistant as an administrator. Its credential works for Perch only and is refused by Home Assistant's own API.
 - Use a light, scene or camera outside its scope. Switches are never included.
 - See other devices, who is home, or any history.
-- Use a lock itself, or open a door except through a scene or script you allowed. A TV needs no PIN to run an allowed scene. A scene can contain anything, so keep locks and door openers out of scenes allowed for TVs. A scene set as Movie night or Paused also runs by itself, with no PIN, when a film starts or resumes, or playback pauses. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2. The only script is the let-in script, coming in 0.2.0, which Home Assistant runs only within 2 minutes of a ring, with the right let-in PIN, on a TV you allowed.
+- Use any lock except the one you add, or lock a door. From 0.2.0 Perch can unlock that one lock, only after a ring (see [Unlock the door](#unlock-the-door)). The current release, 0.1.2, cannot use a lock itself at all.
+- Check what is inside a scene. A scene can contain anything, and a TV needs no PIN to run an allowed scene, so keep locks and door openers out of scenes allowed for TVs. A scene set as Movie night or Paused also runs by itself, with no PIN, when a film starts or resumes, or playback pauses. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2.
 - Choose which phone gets a message, or what it says.
 - Keep camera pictures. Perch does not store them.
 - Send your house data anywhere. There is no Perch server, no cloud and no telemetry.
@@ -81,7 +82,7 @@ The lights a TV sees are the light entities in those areas. A light counts as in
 
 ## Profiles and Kids
 
-The Perch app decides what each profile may do. The companion trusts what the TV tells it and does not enforce profile (Kids) rules for lights, scenes, playback moods, camera snapshots, live views or the doorbell. The one refusal it makes itself is camera events for a Kids profile, based on the profile the TV reports.
+The Perch app decides what each profile may do. The companion trusts what the TV tells it and does not enforce profile (Kids) rules for lights, scenes, playback moods, camera snapshots, live views, the doorbell or unlocking the door. The one refusal it makes itself is camera events for a Kids profile, based on the profile the TV reports. For the door, the check Home Assistant makes itself is the door PIN (see [Unlock the door](#unlock-the-door)).
 
 ## Moods
 
@@ -112,6 +113,8 @@ Choose a doorbell trigger in Options. It can be:
 - a `binary_sensor` (a ring is a change from off to on), or
 - an `event` entity (a ring is any new event).
 
+For [Unlock the door](#unlock-the-door) (from 0.2.0): if the event entity lists a `ring` event type, only a `ring` event opens the 2 minute window. If it does not list `ring`, every event from that entity opens it, so pick an entity that fires only when someone rings. The TV is still told about the other events.
+
 When it rings, every paired TV that is connected and has asked for doorbell alerts is told straight away. The alert carries the time and, if you chose one, the doorbell camera. If that camera is not one of your chosen cameras, no camera is sent. The doorbell is not limited to a room. A TV that is not connected at that moment misses the ring.
 
 ## Tell my phone
@@ -126,28 +129,47 @@ Perch can tell your phone when something you asked for is ready to watch. Off un
 
 The message says "Your request is ready to watch". Switch on **Include the title's name** to say "<name> is ready to watch" instead; it is off by default because the name shows on a locked phone. Each title is told once, even if several TVs ask. A TV can ask at most 10 times an hour, and all TVs together 30 times an hour. The TV never chooses the phone or the words.
 
-The same phones also get the let-in lockout notices.
+The same phones also get a message each time Perch asks the lock to unlock, even if the lock does not report unlocked, and the door lockout notices.
 
-## Let someone in
+## Unlock the door
 
 *Coming in 0.2.0. Not in the current release.*
 
-When the doorbell rings, an allowed TV can let someone in by running a script you choose. Off until you set it up. Perch never uses a lock itself: your script does whatever you write in it, for example unlock the door, wait 30 seconds and lock it again. The PIN and ring checks protect only this script, not your scenes: keep locks and door openers out of scenes allowed for TVs.
+When the doorbell rings, a parent can unlock the door from the Apple TV. Off until you add a lock. Perch can use one lock only: the one you add.
 
-1. Write a script in Home Assistant that lets someone in.
-2. Make sure a doorbell trigger is chosen in Options.
-3. Open **Configure** on the Perch entry and open **Let someone in**. Pick the script, type a let-in PIN twice (6 to 12 digits; use one of its own, not a PIN you use anywhere else, and 8 or more digits if you can), and switch on **Let someone in from Perch**.
-4. For each TV that may do it, open the TV, choose **Reconfigure** and switch on **This TV may let people in**. No TV may by default.
+It all runs inside the Perch integration. You need no script, automation or service outside it.
 
-On the TV, after a ring, someone types the let-in PIN. Home Assistant checks, in this order: let-in is on, this TV is allowed, no lockout, a ring in the last 2 minutes that has not been used, and the PIN. Only then does it run your script. One ring lets someone in once. A restart forgets the ring.
+**Perch only unlocks. It does not lock the door again.** Lock it yourself, or use your lock's own auto-lock if it has one.
 
-**Wrong PINs.** Three wrong PINs in a row lock let-in for 15 minutes. Three more lock it for 1 hour. Three more switch it off until you switch it on again in Options. Each step tells your phones (see [Tell my phone](#tell-my-phone)) and shows a notification in Home Assistant. A lockout survives a restart. Switching let-in on again in Options clears every lockout.
+Locks that need a code in Home Assistant are not supported. This includes a lock with a default code saved in Home Assistant. Perch refuses one when you pick it, and refuses to unlock if the lock starts to need a code later. It never stores a lock code.
 
-**Logbook.** Every request, let in or refused, is a logbook entry naming the TV. The PIN is never written anywhere: Home Assistant keeps only a salted, slow hash of it.
+If you are not happy for a TV to unlock your door, do not add a lock. Everything else in Perch works without it.
+
+1. Make sure a doorbell trigger is chosen in Options.
+2. Open **Configure** on the Perch entry and open **Unlock the door**. Pick the lock, type a door PIN twice (6 to 12 digits; use one of its own, not a PIN you use anywhere else, and 8 or more digits if you can), and switch on **Unlock the door from Perch**.
+3. For each TV that may do it, open the TV, choose **Reconfigure** and switch on **This TV may unlock the door**. No TV may by default.
+
+After a ring, the doorbell panel on an allowed TV offers a parent the unlock. Teen and Kids profiles never see it. The app asks for the Admin PIN unless it was typed in the last 5 minutes, then for the door PIN if it is on. Home Assistant checks, in this order: unlocking is on, this TV is allowed, no lockout, a ring in the last 2 minutes that has not been used, and the door PIN if it is on. Only then does it unlock the door. One ring unlocks the door once. A restart forgets the ring. It works only on your home network, even if you allow Perch through Home Assistant Cloud.
+
+The TV says the door is unlocked only when the lock reports it. For anything but a confirmed unlock, the TV says to check the door.
+
+### Turning the PIN off
+
+The door PIN is on by default. If you switch off **Ask for the door PIN**, the Admin PIN in the Perch app is the only check on who is asking before the door opens. The app does not ask for it again within 5 minutes of it being typed, so a guest or a child who picks up the remote in that time, with a parent profile open, can unlock the door after a ring without typing anything.
+
+Home Assistant does not check the Admin PIN and cannot tell who is holding the remote. It still checks the ring, the allowed TV and the home network.
+
+### Wrong PINs
+
+Three wrong PINs in a row lock unlocking for 15 minutes. Three more lock it for 1 hour. Three more switch it off until you switch it on again in Options. Each step tells your phones (see [Tell my phone](#tell-my-phone)) and shows a notification in Home Assistant. A lockout survives a restart. Switching it on again in Options clears every lockout.
+
+### What is recorded
+
+Every request, unlocked or refused, is a logbook entry naming the TV. Each time Perch asks the lock to unlock, it also sends a message to the phones you picked in [Tell my phone](#tell-my-phone), if you picked any. The PIN is never written anywhere: Home Assistant keeps only a salted, slow hash of it.
 
 The PIN the TV sends is sealed so that only this Home Assistant, on that connection, can read it, even over plain http.
 
-Planned, not built yet: "Also ask on my phone", where a let-in would also need a yes on your phone.
+Scenes are separate from all of this. A scene can contain anything, and a TV needs no PIN to run an allowed scene, so keep locks and door openers out of scenes allowed for TVs. A scene set as Movie night or Paused also runs by itself, with no PIN, when a film starts or resumes, or playback pauses.
 
 ## Camera events
 
@@ -173,9 +195,10 @@ Open **Configure** on the Perch entry. These apply to every TV.
 | Phones to tell (under Tell my phone), from 0.2.0 | The notify services Perch may use. | None |
 | Tell my phone when a request is ready (under Tell my phone), from 0.2.0 | See [Tell my phone](#tell-my-phone). | Off |
 | Include the title's name (under Tell my phone), from 0.2.0 | Puts the title in the message. Shows on a locked phone. | Off |
-| Let someone in from Perch (under Let someone in), from 0.2.0 | See [Let someone in](#let-someone-in). Switching it on again clears a lockout. | Off |
-| Script to run (under Let someone in), from 0.2.0 | The only thing let-in can do. | None |
-| New let-in PIN (under Let someone in), from 0.2.0 | 6 to 12 digits, typed twice. Leave empty to keep the current one. | None |
+| Unlock the door from Perch (under Unlock the door), from 0.2.0 | See [Unlock the door](#unlock-the-door). Switching it on again clears a lockout. | Off |
+| Door lock (under Unlock the door), from 0.2.0 | The one lock Perch may unlock. Leave empty and Perch cannot unlock anything itself. Locks that need a code in Home Assistant are not supported. | None |
+| Ask for the door PIN (under Unlock the door), from 0.2.0 | Off means the Admin PIN in the Perch app is the only check on who is asking before the door opens. Read [Turning the PIN off](#turning-the-pin-off) first. | On |
+| New door PIN (under Unlock the door), from 0.2.0 | 6 to 12 digits, typed twice. Leave empty to keep the current one. | None |
 
 Rooms and lights are set per TV, not here (see [Per-TV setup](#per-tv-setup)).
 
@@ -232,11 +255,13 @@ Or, without a restart, go to **Settings > Devices & services > Perch for Home As
 - **One credential per TV.** Home Assistant keeps only a hash of it. The TV proves it holds the credential without sending it, and the credential is sealed to the TV's key when it is handed over. It works for Perch only, not on Home Assistant's own API.
 - **Revoking a TV.** Delete the TV's device in Home Assistant. Its connection closes at once and it cannot reconnect.
 - **Rate limiting.** Pairing starts, pairing status checks and TV connections are each limited per address and overall, per minute: pairing starts 10 per address and 30 overall, status checks 120 and 360, connections 10 and 60. Over a limit, the address (or everyone, for the overall limit) is paused for 60 seconds, doubling on each repeat up to 15 minutes. Global IPv6 addresses count per /64, so rotating addresses inside one network does not dodge the limit; IPv4, private, link-local and loopback addresses count one by one. Perch tracks at most 1,024 addresses at a time, forgetting the oldest first.
-- **Perch never uses a lock itself, but a scene or script you allow can open a door.** It runs only the scenes and scripts you allow. A scene can contain anything, so keep locks and door openers out of scenes allowed for TVs. A scene set as Movie night or Paused also runs by itself, with no PIN, when a film starts or resumes, or playback pauses. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2. Let-in, coming in 0.2.0, runs only the script you chose, only within 2 minutes of a ring Home Assistant saw itself, only with the let-in PIN, only on TVs you allowed, and locks after wrong PINs. A stolen TV credential can run your allowed scenes, but for let-in, without the PIN, it gets at most 9 guesses, each needing a fresh ring, before let-in switches off.
-- **The let-in PIN is a boundary.** The Perch app also asks for its own Admin PIN, but Home Assistant does not trust anything the TV says about who is using it. Anyone who can read your Home Assistant backups can try to guess the PIN from its stored hash offline, so use a long PIN and keep backups private.
+- **Perch can unlock one door, if you add its lock.** Coming in 0.2.0. It unlocks only that lock, only within 2 minutes of a ring Home Assistant saw itself, once per ring, only from a TV you allowed, only over your home network, and only with the door PIN unless you turned the PIN off. It never locks the door again. If you add no lock, Perch cannot unlock anything itself.
+- **The door PIN is the boundary.** The Perch app shows the unlock to parent profiles only and asks for the Admin PIN, but Home Assistant does not trust anything the TV says about who is using it. Without the PIN, someone with a stolen TV credential can guess only within 2 minutes of a ring. Three wrong PINs in a row lock unlocking for 15 minutes, the next three for 1 hour, and the next three switch it off. A correct PIN from your household starts the count of three again, but does not undo earlier lockouts, so check the logbook for wrong PINs you did not type. Anyone who can read your Home Assistant backups can try to guess the PIN from its stored hash offline, so use a long PIN and keep backups private.
+- **Turning the door PIN off removes that boundary.** The app's Admin PIN is then the only check on who is asking, and Home Assistant does not see it. Anyone on your home network with a stolen credential for an allowed TV can skip the app and unlock the door after a ring: there is no PIN to guess, so no lockout stops them. They would only have to wait for a ring, or ring the bell.
+- **Scenes can open a door too, with none of these checks.** A scene can contain anything, and a TV needs no PIN to run an allowed scene, so keep locks and door openers out of scenes allowed for TVs. A scene set as Movie night or Paused also runs by itself, with no PIN, when a film starts or resumes, or playback pauses. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2. A stolen TV credential can run your allowed scenes.
 - **Lockout times use the clock.** Moving Home Assistant's clock forward shortens a timed lockout. The final switch-off does not depend on the clock.
 - **Use https if you can.** Over plain http, camera pictures and links cross your home network unencrypted.
-- **What is stored.** Home Assistant keeps, in the Perch entry, each TV's name, public key, room and scope, a hash of its credential, and your options. A salted scrypt hash of the let-in PIN is kept with your options. In its own storage it keeps the lights' saved state, any skip-tonight times, the let-in lockout state and hashes of the titles already told to your phone. Pairing attempts, short-lived camera links and the TV's pairing proof live in memory only and are gone on restart. The TV keeps its credential in its own keychain.
+- **What is stored.** Home Assistant keeps, in the Perch entry, each TV's name, public key, room and scope, a hash of its credential, and your options. The lock you added, whether the door PIN is on and a salted scrypt hash of the door PIN are kept with your options. In its own storage it keeps the lights' saved state, any skip-tonight times, the door lockout state and hashes of the titles already told to your phone. Pairing attempts, short-lived camera links and the TV's pairing proof live in memory only and are gone on restart. The TV keeps its credential in its own keychain.
 - **Reporting a security issue.** Please use GitHub private vulnerability reporting: open the repository's **Security** tab and choose **Report a vulnerability**, or go to `https://github.com/RoBroLabs/perch-homeassistant/security/advisories/new`. Do not post details in a public issue.
 
 For developer notes, see [development.md](development.md).
