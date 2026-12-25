@@ -54,7 +54,7 @@ What Perch never does:
 - Use anything outside a TV's scope.
 - Store a Home Assistant token on the TV.
 - Pair from outside your home network.
-- Open a door or touch a lock. From 0.2.0 it can ask to run your let-in script, which Home Assistant runs only after a ring and with the right PIN.
+- Use a lock itself. It runs only the scenes and scripts you allow, and a TV needs no PIN to run an allowed scene. A scene can contain anything, so keep locks and door openers out of scenes allowed for TVs. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2. The only script is the let-in script, coming in 0.2.0, which Home Assistant runs only after a ring and with the right PIN.
 
 ## Need more?
 

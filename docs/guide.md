@@ -65,7 +65,7 @@ Each TV has a scope: the rooms you give it and the cameras and scenes you chose 
 - Use Home Assistant as an administrator. Its credential works for Perch only and is refused by Home Assistant's own API.
 - Use a light, scene or camera outside its scope. Switches are never included.
 - See other devices, who is home, or any history.
-- Open a door or touch a lock. Perch never uses a lock. The most it can do is ask to run the one let-in script you chose, and Home Assistant runs it only within 2 minutes of a ring, with the right let-in PIN, on a TV you allowed.
+- Use a lock itself, or open a door except through a scene or script you allowed. A TV needs no PIN to run an allowed scene. A scene can contain anything, so keep locks and door openers out of scenes allowed for TVs. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2. The only script is the let-in script, coming in 0.2.0, which Home Assistant runs only within 2 minutes of a ring, with the right let-in PIN, on a TV you allowed.
 - Choose which phone gets a message, or what it says.
 - Keep camera pictures. Perch does not store them.
 - Send your house data anywhere. There is no Perch server, no cloud and no telemetry.
@@ -132,7 +132,7 @@ The same phones also get the let-in lockout notices.
 
 *Coming in 0.2.0. Not in the current release.*
 
-When the doorbell rings, an allowed TV can let someone in by running a script you choose. Off until you set it up. Perch never uses a lock itself: your script does whatever you write in it, for example unlock the door, wait 30 seconds and lock it again.
+When the doorbell rings, an allowed TV can let someone in by running a script you choose. Off until you set it up. Perch never uses a lock itself: your script does whatever you write in it, for example unlock the door, wait 30 seconds and lock it again. The PIN and ring checks protect only this script, not your scenes: keep locks and door openers out of scenes allowed for TVs.
 
 1. Write a script in Home Assistant that lets someone in.
 2. Make sure a doorbell trigger is chosen in Options.
@@ -232,7 +232,7 @@ Or, without a restart, go to **Settings > Devices & services > Perch for Home As
 - **One credential per TV.** Home Assistant keeps only a hash of it. The TV proves it holds the credential without sending it, and the credential is sealed to the TV's key when it is handed over. It works for Perch only, not on Home Assistant's own API.
 - **Revoking a TV.** Delete the TV's device in Home Assistant. Its connection closes at once and it cannot reconnect.
 - **Rate limiting.** Pairing starts, pairing status checks and TV connections are each limited per address and overall, per minute: pairing starts 10 per address and 30 overall, status checks 120 and 360, connections 10 and 60. Over a limit, the address (or everyone, for the overall limit) is paused for 60 seconds, doubling on each repeat up to 15 minutes. Global IPv6 addresses count per /64, so rotating addresses inside one network does not dodge the limit; IPv4, private, link-local and loopback addresses count one by one. Perch tracks at most 1,024 addresses at a time, forgetting the oldest first.
-- **Perch cannot open a door by itself.** It never uses a lock. Let-in runs only the script you chose, only within 2 minutes of a ring Home Assistant saw itself, only with the let-in PIN, only on TVs you allowed, and locks after wrong PINs. A stolen TV credential gets no further than that: without the PIN it gets at most 9 guesses, each needing a fresh ring, before let-in switches off.
+- **Perch cannot open a door by itself.** It never uses a lock itself and runs only the scenes and scripts you allow. A scene can contain anything, so keep locks and door openers out of scenes allowed for TVs. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2. Let-in, coming in 0.2.0, runs only the script you chose, only within 2 minutes of a ring Home Assistant saw itself, only with the let-in PIN, only on TVs you allowed, and locks after wrong PINs. A stolen TV credential can run your allowed scenes, but for let-in, without the PIN, it gets at most 9 guesses, each needing a fresh ring, before let-in switches off.
 - **The let-in PIN is a boundary.** The Perch app also asks for its own Admin PIN, but Home Assistant does not trust anything the TV says about who is using it. Anyone who can read your Home Assistant backups can try to guess the PIN from its stored hash offline, so use a long PIN and keep backups private.
 - **Lockout times use the clock.** Moving Home Assistant's clock forward shortens a timed lockout. The final switch-off does not depend on the clock.
 - **Use https if you can.** Over plain http, camera pictures and links cross your home network unencrypted.

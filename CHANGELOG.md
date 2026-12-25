@@ -19,7 +19,7 @@ Planned as 0.2.0. Needs a Perch app version that supports the new features.
 - Damaged entries in the saved room data are ignored, with one log line.
 
 ### Changed
-- Documentation: features coming in 0.2.0 are marked as such, manual install uses the latest release, HACS wording reflects the default list, a release checklist was added and internal notes were trimmed.
+- Documentation: features coming in 0.2.0 are marked as such, manual install uses the latest release, HACS wording reflects the default list, a release checklist was added, internal notes were trimmed, and the lock and door wording now says what an allowed scene can do.
 
 ## [0.1.2] - 2026-11-17
 
