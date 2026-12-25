@@ -1,0 +1,12 @@
+{
+  "id": 3,
+  "type": "event",
+  "event": {
+    "topic": "doorbell",
+    "data": {
+      "camera_id": "camera.front_door",
+      "rang_at": "2026-11-15T20:30:00Z",
+      "ring_id": "9f3c6a1e7b2d4c5890ab13ef42d76c08"
+    }
+  }
+}

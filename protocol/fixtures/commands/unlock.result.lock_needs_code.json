@@ -1,0 +1,11 @@
+{
+  "id": 11,
+  "type": "result",
+  "success": true,
+  "result": {
+    "opened": false,
+    "refusal": "lock_needs_code",
+    "lock_state": "unknown",
+    "mac": "kFEbg+AS72HLtOTlkgnN7rDqobgG9H3fEui/QAdgcPs="
+  }
+}

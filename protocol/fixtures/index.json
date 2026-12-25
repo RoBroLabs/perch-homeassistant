@@ -224,6 +224,74 @@
     "def": "EventsEventFrame"
   },
   {
+    "file": "commands/manifest.result.door.json",
+    "def": "ManifestResultFrame"
+  },
+  {
+    "file": "events/doorbell.ring.json",
+    "def": "DoorbellEventFrame"
+  },
+  {
+    "file": "commands/unlock.request.json",
+    "def": "UnlockCommandFrame"
+  },
+  {
+    "file": "commands/unlock.request.no_pin.json",
+    "def": "UnlockCommandFrame"
+  },
+  {
+    "file": "commands/unlock.result.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.locked.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.jammed.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.unknown.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.disabled.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.not_allowed.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.locked_out.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.no_ring.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.door_unavailable.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.wrong_pin.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.error.unknown_command.json",
+    "def": "ErrorResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.not_local.json",
+    "def": "UnlockResultFrame"
+  },
+  {
+    "file": "commands/unlock.result.lock_needs_code.json",
+    "def": "UnlockResultFrame"
+  },
+  {
     "file": "commands/notify.request.json",
     "def": "NotifyCommandFrame"
   },
@@ -246,26 +314,6 @@
   {
     "file": "commands/notify.result.rate_limited.json",
     "def": "NotifyResultFrame"
-  },
-  {
-    "file": "commands/let_in.result.disabled.json",
-    "def": "LetInResultFrame"
-  },
-  {
-    "file": "commands/let_in.result.not_allowed.json",
-    "def": "LetInResultFrame"
-  },
-  {
-    "file": "commands/let_in.result.locked_out.json",
-    "def": "LetInResultFrame"
-  },
-  {
-    "file": "commands/let_in.result.no_ring.json",
-    "def": "LetInResultFrame"
-  },
-  {
-    "file": "commands/let_in.result.wrong_pin.json",
-    "def": "LetInResultFrame"
   },
   {
     "file": "commands/error.invalid_format.json",

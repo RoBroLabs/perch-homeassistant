@@ -1,0 +1,11 @@
+{
+  "id": 11,
+  "type": "result",
+  "success": true,
+  "result": {
+    "opened": false,
+    "refusal": "not_local",
+    "lock_state": "unknown",
+    "mac": "eK/s5v6pjJzHfQUYqS94w1oNxi+qOqbODOP1+i3sOjE="
+  }
+}
