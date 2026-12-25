@@ -73,7 +73,7 @@
           "door": "Unlock the door"
         },
         "data_description": {
-          "doorbell": "A binary sensor or event that fires when someone rings.",
+          "doorbell": "A binary sensor or event that fires when someone rings. For unlocking the door: if an event entity lists a ring event, only that opens the 2 minute window; if it does not, every event from it does.",
           "scenes": "Choose the scenes your TVs may run.",
           "restore_timeout": "From 5 to 60 minutes."
         },
@@ -106,7 +106,7 @@
           },
           "door": {
             "name": "Unlock the door",
-            "description": "When the doorbell rings, a parent can unlock this door from a TV you allow (open a TV and choose Reconfigure). Perch unlocks only the lock you pick here, only within 2 minutes of a ring, and never locks it again. Three wrong PINs lock it for 15 minutes, then 1 hour, then switch it off until you switch it on here again. Scenes are not covered by these checks, so keep locks out of scenes your TVs may run. If you do not want this, do not pick a lock.",
+            "description": "When the doorbell rings, a parent can unlock this door from a TV you allow (open a TV and choose Reconfigure). Perch unlocks only the lock you pick here, only within 2 minutes of a ring, and never locks it again. Three wrong PINs lock it for 15 minutes, then 1 hour, then switch it off until you switch it on here again. Scenes are not covered by these checks, so keep locks out of scenes your TVs may run. If you do not want this, do not pick a lock. If no phone is picked, unlocks and lockouts send no phone message. Every request is still in the logbook.",
             "data": {
               "door_enabled": "Unlock the door from Perch",
               "door_lock": "Door lock",

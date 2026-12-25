@@ -156,8 +156,16 @@ class PushHub:
         if not pressed:
             return
         now = dt_util.utcnow()
-        # 128 random bits: never reused, not even after a restart.
-        ring = self.last_ring = Ring(secrets.token_hex(16), now)
+        # An event entity that names "ring" opens the unlock window only for that
+        # type. Its other events still show the doorbell, with no `ring_id`.
+        ring = None
+        if not (
+            new.entity_id.startswith("event.")
+            and "ring" in (new.attributes.get("event_types") or ())
+            and new.attributes.get("event_type") != "ring"
+        ):
+            # 128 random bits: never reused, not even after a restart.
+            ring = self.last_ring = Ring(secrets.token_hex(16), now)
         rang_at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         entity_id = new.entity_id
 
@@ -165,11 +173,10 @@ class PushHub:
             scope = self._scope(tv_id)
             if scope is None or scope.doorbell != entity_id:
                 return None
-            return {
-                "camera_id": scope.doorbell_camera,
-                "rang_at": rang_at,
-                "ring_id": ring.id,
-            }
+            out = {"camera_id": scope.doorbell_camera, "rang_at": rang_at}
+            if ring is not None:
+                out["ring_id"] = ring.id
+            return out
 
         self._push_all("doorbell", data)
 

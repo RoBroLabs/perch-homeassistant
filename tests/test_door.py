@@ -8,6 +8,7 @@ import base64
 from datetime import timedelta
 import hmac
 import logging
+import threading
 from unittest.mock import patch
 
 import pytest
@@ -892,3 +893,76 @@ async def test_re_enabling_tells_the_tvs(hass, client, house):
     await get_runtime(hass).door.async_reset()
     assert (await recv(tv.ws, "ManifestEventFrame"))["event"]["topic"] == "manifest"
     assert "doors" in await tv.manifest()
+
+
+@pytest.mark.parametrize("change", ["tv_not_allowed", "switched_off"])
+async def test_a_change_during_the_pin_check_stops_the_unlock(hass, client, house, change):
+    tv = await link(hass, client, house.tv_a)
+    await ring(hass)
+    checking, release = threading.Event(), threading.Event()
+    real = crypto.verify_pin
+
+    def slow_verify(pin, stored):
+        checking.set()
+        release.wait(5)
+        return real(pin, stored)
+
+    with patch("custom_components.perch.door.crypto.verify_pin", slow_verify):
+        reply = asyncio.ensure_future(tv.refusal())
+        while not checking.is_set():
+            await asyncio.sleep(0.01)
+        # No block_till_done here: it would wait for the unlock itself.
+        if change == "tv_not_allowed":
+            sub = next(
+                s for s in house.entry.subentries.values() if s.data["tv_id"] == "tv_a"
+            )
+            hass.config_entries.async_update_subentry(
+                house.entry, sub, data={**sub.data, "door_allowed": False}
+            )
+        else:
+            hass.config_entries.async_update_entry(
+                house.entry, options={**house.entry.options, "door_enabled": False}
+            )
+        release.set()
+        expected = "not_allowed" if change == "tv_not_allowed" else "disabled"
+        assert await reply == expected
+    assert house.lock.calls == []
+
+
+async def test_unlocks_with_no_phone_picked(hass, client, house):
+    await _setup(hass, house, notify_services=[])
+    tv = await link(hass, client, house.tv_a)
+    await ring(hass)
+    assert await tv.answer() == (True, None, "unlocked")
+    await hass.async_block_till_done()
+    assert house.phone == []
+    assert house.logbook[-1]["message"] == "Lounge TV unlocked the door"
+
+
+@pytest.mark.parametrize(
+    ("types", "fired", "opens"),
+    [
+        (["ring", "motion"], "motion", False),
+        (["ring", "motion"], "ring", True),
+        (["pressed"], "pressed", True),
+    ],
+)
+async def test_event_doorbell_ring_types(hass, client, house, types, fired, opens):
+    def fire(stamp, event_type):
+        hass.states.async_set(
+            "event.bell", stamp, {"event_types": types, "event_type": event_type}
+        )
+
+    fire("2026-01-01T00:00:00+00:00", None)
+    await _setup(hass, house, doorbell="event.bell")
+    tv = await link(hass, client, house.tv_a)
+    tv.cid = 1
+    await tv.ws.send_json({"id": 1, "type": "perch/subscribe", "topics": ["doorbell"]})
+    await recv(tv.ws, "SubscribeResultFrame")
+    fire("2026-01-01T00:00:01+00:00", fired)
+    await hass.async_block_till_done()
+    data = (await recv(tv.ws, "DoorbellEventFrame"))["event"]["data"]
+    assert ("ring_id" in data) is opens
+    assert await tv.refusal() == (None if opens else "no_ring")
+    assert len(house.lock.calls) == int(opens)
+
