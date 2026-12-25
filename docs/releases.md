@@ -22,9 +22,10 @@ Update [the changelog](../CHANGELOG.md) in the same pull request.
 1. Check that `main` is an ancestor of `release`. If not, branch from `release`,
    merge `main` there, resolve conflicts and return by pull request with a merge
    commit. Carry patches back the same way. Never use `main` as the source branch.
-2. Once the version and changelog are in place, freeze `release`, pause automated
+2. First finish steps 1 to 3 of the [release checklist](#release-checklist):
+   version, changelog and guides. Only then freeze `release`, pause automated
    updates and open one pull request from `release` into `main`. Nothing else
-   merges into `release` during the freeze.
+   merges into `release` during the freeze, so do not edit the guides after it.
 3. Identify the candidate by version and full commit SHA. Only publish a public
    `X.Y.Z-rc.N` pre-release if outside testers need it and a maintainer approves.
    Someone other than the author reviews the change, the exact candidate is

@@ -14,8 +14,12 @@ Include what you found, how to reproduce it, and the versions of Perch for Home 
 and Home Assistant you used. You will get a reply within a few days, and a fix or a plan
 before any details are made public.
 
-Perch cannot open a door by itself. It never uses a lock; let-in runs only the script the
-admin chose, after a ring, with the let-in PIN, on allowed TVs, and locks after wrong PINs.
+Perch cannot open a door by itself and never uses a lock. A scene you choose does whatever
+it contains, so keep locks and door openers out of the scenes your TVs may run.
+
+Let-in is coming in 0.2.0 and is not in the current release. From 0.2.0, let-in runs only
+the script the admin chose, only on TVs the admin allowed, only within 2 minutes of a ring
+and with the let-in PIN. Wrong PINs lock it.
 
 How Perch keeps pairing and the TV connection local, and the reverse-proxy caveat, are
 described in the [security notes](docs/guide.md#security-notes).
