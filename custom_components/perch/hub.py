@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import logging
+import secrets
 from typing import Any
 
 from aiohttp import web
@@ -30,6 +31,7 @@ from homeassistant.util import dt as dt_util
 
 from .commands import TOPICS, light_state
 from .const import CONF_DOORBELL, STATE_PUSH_DELAY
+from .door import Ring
 from .scope import TvScope, build_scope
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,7 +49,7 @@ class PushHub:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
-        self.last_ring: datetime | None = None
+        self.last_ring: Ring | None = None
         # socket -> (tv_id, {topic: id of the newest subscribe command})
         self._subs: dict[web.WebSocketResponse, tuple[str, dict[str, int]]] = {}
         self._doorbell: str | None = None
@@ -96,6 +98,7 @@ class PushHub:
             self._unsub_doorbell()
             self._unsub_doorbell = None
         self._doorbell = None
+        self.last_ring = None  # a ring counts only for the doorbell it came from
 
     @callback
     def rearm(self) -> None:
@@ -153,7 +156,8 @@ class PushHub:
         if not pressed:
             return
         now = dt_util.utcnow()
-        self.last_ring = now
+        # 128 random bits: never reused, not even after a restart.
+        ring = self.last_ring = Ring(secrets.token_hex(16), now)
         rang_at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         entity_id = new.entity_id
 
@@ -161,7 +165,11 @@ class PushHub:
             scope = self._scope(tv_id)
             if scope is None or scope.doorbell != entity_id:
                 return None
-            return {"camera_id": scope.doorbell_camera, "rang_at": rang_at}
+            return {
+                "camera_id": scope.doorbell_camera,
+                "rang_at": rang_at,
+                "ring_id": ring.id,
+            }
 
         self._push_all("doorbell", data)
 

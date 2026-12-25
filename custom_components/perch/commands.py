@@ -6,6 +6,7 @@ and builds that TV's scope itself. Nothing in a frame is ever used for scope.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta
 import logging
 import re
@@ -16,7 +17,7 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import SKIP_MAX_HOURS
-from .let_in import LetInError
+from .door import UnlockError
 from .notify import KINDS, TITLE_ID, clean_title_name
 from .runtime import get_runtime
 from .scope import (
@@ -32,9 +33,10 @@ _LOGGER = logging.getLogger(__name__)
 # The topics `perch/subscribe` accepts (schema `Topic`).
 TOPICS = ("doorbell", "events", "states", "manifest")
 URL_LIFETIME = timedelta(minutes=5)
-# Valid in the schema, not supported yet.
+# Valid in the schema, not supported. `perch/let_in` is withdrawn.
 RESERVED = {
     "perch/unpair",
+    "perch/let_in",
 }
 
 
@@ -52,9 +54,9 @@ class Revoked(Exception):
 
 
 def _cmd_manifest(
-    hass: HomeAssistant, entry: ConfigEntry, scope: TvScope, frame: dict[str, Any]
+    hass: HomeAssistant, entry: ConfigEntry, scope: TvScope, session: Any
 ) -> dict[str, Any]:
-    return build_manifest(hass, entry, scope)
+    return build_manifest(hass, entry, scope, session)
 
 
 def light_state(hass: HomeAssistant, entity_id: str) -> dict[str, Any]:
@@ -276,23 +278,40 @@ async def _cmd_notify(
     return result
 
 
-async def _cmd_let_in(
-    hass: HomeAssistant, scope: TvScope, frame: dict[str, Any], session: Any
+async def _cmd_unlock(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    scope: TvScope,
+    frame: dict[str, Any],
+    session: Any,
 ) -> dict[str, Any]:
-    # Only `sealed_pin` is read. A role or any other field is ignored: the PIN,
-    # the ring and the allow-list are the boundary, not the TV's own checks.
+    # Only `door_id`, `ring_id` and `sealed` are read. A role or any other field is
+    # ignored: the home network, the ring, the allow-list and the PIN are the
+    # boundary, not the TV's own checks.
     runtime = get_runtime(hass)
-    if runtime is None or runtime.let_in is None:
-        raise CommandError("unavailable", "let-in is not available")
-    try:
-        return await runtime.let_in.async_request(
+    if runtime is None or runtime.door is None:
+        raise CommandError("unavailable", "unlock is not available")
+
+    def allowed() -> bool:
+        now = build_scope(hass, entry, scope.tv_id)
+        return now is not None and now.door_allowed
+
+    # A TV that drops the connection cancels this handler. The unlock carries on,
+    # so the logbook entry, the phone notice and the PIN count are not lost.
+    task = hass.async_create_task(
+        runtime.door.async_unlock(
             tv_name=scope.tv_name,
-            tv_allowed=scope.let_in_allowed,
+            tv_allowed=allowed,
             session=session,
             command_id=frame["id"],
-            sealed_pin=frame.get("sealed_pin"),
-        )
-    except LetInError as err:
+            frame=frame,
+        ),
+        "perch unlock",
+    )
+    task.add_done_callback(lambda done: done.cancelled() or done.exception())
+    try:
+        return await asyncio.shield(task)
+    except UnlockError as err:
         raise CommandError(err.code, err.message) from None
 
 
@@ -327,14 +346,14 @@ async def run_command(
         "perch/scene",
         "perch/events",
         "perch/notify",
-        "perch/let_in",
+        "perch/unlock",
     ):
         raise CommandError("unknown_command", "unknown command")
     scope = build_scope(hass, entry, tv_id)
     if scope is None:
         raise Revoked
     if ctype == "perch/manifest":
-        return _cmd_manifest(hass, entry, scope, frame)
+        return _cmd_manifest(hass, entry, scope, session)
     if ctype == "perch/playback":
         return await _cmd_playback(hass, scope, frame)
     if ctype == "perch/skip_tonight":
@@ -347,8 +366,8 @@ async def run_command(
         return await _cmd_scene(hass, scope, frame)
     if ctype == "perch/events":
         return await _cmd_events(hass, scope, frame)
-    if ctype == "perch/let_in":
-        return await _cmd_let_in(hass, scope, frame, session)
+    if ctype == "perch/unlock":
+        return await _cmd_unlock(hass, entry, scope, frame, session)
     if ctype == "perch/notify":
         return await _cmd_notify(hass, scope, frame)
     if ctype == "perch/states":

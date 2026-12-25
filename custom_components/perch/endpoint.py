@@ -34,7 +34,7 @@ from .const import (
     SUBENTRY_TV,
 )
 from .crypto import open_auth_proof
-from .let_in import Session
+from .door import Session
 from .runtime import PerchRuntime, get_runtime
 
 _LOGGER = logging.getLogger(__name__)
@@ -182,6 +182,20 @@ def _still_allowed(
     )
 
 
+def _from_home(
+    hass: HomeAssistant, request: web.Request, connected: Origin | None
+) -> bool:
+    """True only if the connection and this frame both came over the home network.
+    An origin that cannot be told is not the home network."""
+    if connected is not Origin.LOCAL:
+        return False
+    try:
+        return request_origin(hass, request) is Origin.LOCAL
+    except Exception:  # noqa: BLE001 - cannot tell, so no
+        _LOGGER.debug("Perch could not tell where a request came from")
+        return False
+
+
 async def _dispatch(
     hass: HomeAssistant,
     request: web.Request,
@@ -210,6 +224,8 @@ async def _dispatch(
         reply.update(success=False, error={"code": "unknown_command", "message": "unknown command"})
         await ws.send_json(reply)
         return True
+    if session is not None:
+        session.local = _from_home(hass, request, runtime.origins.get(ws))
     try:
         result = await run_command(hass, runtime.entry, tv_id, frame, ws, session)
     except CommandError as err:

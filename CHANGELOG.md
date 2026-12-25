@@ -8,9 +8,12 @@ All notable changes to this project are recorded here. The format follows
 Planned as 0.2.0. Needs a Perch app version that supports the new features.
 
 ### Added
-- Let someone in: after a ring, an allowed TV can run a script the admin chose, with a let-in PIN of its own (6 to 12 digits, kept only as a salted scrypt hash). Checks, in order: let-in on, TV allowed (none by default), no lockout, a ring in the last 2 minutes not used yet, the PIN. One ring lets someone in once; a restart forgets the ring. Three wrong PINs lock it for 15 minutes, then 1 hour, then switch it off until the admin switches it on again; lockouts survive a restart and each one tells the admin's phones. Every request is a logbook entry naming the TV. The TV seals the PIN to the connection, so it is safe over plain http.
+- Unlock the door: after a ring, a parent can unlock one door from an allowed TV. The admin adds the lock; with no lock added, Perch cannot unlock anything itself. Checks, in order: unlocking on, TV allowed (none by default), no lockout, a ring in the last 2 minutes not used yet, the door PIN. The PIN (6 to 12 digits, kept only as a salted scrypt hash) is on by default and can be turned off; the app's Admin PIN is then the only check on who is asking. The parents-only rule and the Admin PIN are in the Perch app. Locks that need a code in Home Assistant are not supported, and no lock codes are stored. Home network only. One ring unlocks once; a restart forgets the ring. Perch only unlocks, it never locks the door again. Three wrong PINs lock it for 15 minutes, then 1 hour, then switch it off until the admin switches it on again; lockouts survive a restart. Every request is a logbook entry naming the TV, and each unlock and lockout tells the admin's phones. The TV seals the PIN to the connection, so it is safe over plain http. It all runs inside the integration, with no script or automation outside it.
 - Tell my phone: the TV can ask Perch to tell the household's phones that a request is ready to watch. The admin picks the phones; the wording is fixed; the title's name is included only if the admin allows it. Once per title, 10 an hour per TV and 30 an hour in all.
-- Protocol: `perch/let_in` is no longer reserved, with a new `disabled` refusal and the seal defined in `protocol/README.md` and `protocol/vectors/let_in.json`. New `perch/notify` command and `notify_available` in the manifest. A 0.1.x app, which never sends these, keeps working.
+- Protocol: new `perch/unlock` command, its seal, door MAC and reply MAC (`protocol/README.md`, `protocol/vectors/unlock.json`), `doors` in the manifest and `ring_id` on the doorbell event. New `perch/notify` command and `notify_available` in the manifest. The protocol number stays 1, and a 0.1.x app keeps working.
+
+### Removed
+- The script let-in, before it was ever released: the let-in script option, its PIN and `perch/let_in`. `perch/let_in` answers `not_supported_yet`, as in 0.1.2, and `let_in_available` in the manifest is always false.
 
 ### Fixed
 - A slow or hung light integration no longer holds up every TV: the mood engine gives up on a light or scene call after 10 seconds. A restore that did not finish keeps its saved state and is tried again at the next stop.
@@ -19,7 +22,7 @@ Planned as 0.2.0. Needs a Perch app version that supports the new features.
 - Damaged entries in the saved room data are ignored, with one log line.
 
 ### Changed
-- Documentation: features coming in 0.2.0 are marked as such, manual install uses the latest release, HACS wording reflects the default list, a release checklist was added, internal notes were trimmed, and the lock and door wording now says what an allowed scene can do.
+- Documentation: features coming in 0.2.0 are marked as such, manual install uses the latest release, HACS wording reflects the default list, a release checklist was added, internal notes were trimmed, and the safety wording now says what Perch can do with a lock and what an allowed scene can do.
 - Documentation: the release policy allows a one-off documents-only security correction straight to `main`.
 
 ## [0.1.2] - 2026-11-17

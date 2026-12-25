@@ -20,7 +20,7 @@ from .const import (
     CONF_CAMERAS,
     CONF_DOORBELL,
     CONF_DOORBELL_CAMERA,
-    CONF_LET_IN_ALLOWED,
+    CONF_DOOR_ALLOWED,
     CONF_MOVIE_SCENE,
     CONF_PAUSED_SCENE,
     CONF_ROOM_ID,
@@ -46,7 +46,7 @@ class TvScope:
     doorbell_camera: str | None = None
     movie_scene: str | None = None
     paused_scene: str | None = None
-    let_in_allowed: bool = False
+    door_allowed: bool = False
 
 
 def _area_of(entity_id: str, ent_reg: er.EntityRegistry, dev_reg: dr.DeviceRegistry):
@@ -122,7 +122,7 @@ def build_scope(hass: HomeAssistant, entry: ConfigEntry, tv_id: str) -> TvScope 
         else None,
         movie_scene=movie if movie in scenes else None,
         paused_scene=paused if paused in scenes and paused != movie else None,
-        let_in_allowed=subentry.data.get(CONF_LET_IN_ALLOWED) is True,
+        door_allowed=subentry.data.get(CONF_DOOR_ALLOWED) is True,
     )
 
 
@@ -136,7 +136,7 @@ def is_allowed(scope: TvScope, entity_id: str) -> bool:
     )
 
 
-def _name(hass: HomeAssistant, entity_id: str) -> str:
+def entity_name(hass: HomeAssistant, entity_id: str) -> str:
     state = hass.states.get(entity_id)
     if state and state.name:
         return state.name
@@ -145,9 +145,10 @@ def _name(hass: HomeAssistant, entity_id: str) -> str:
 
 
 def build_manifest(
-    hass: HomeAssistant, entry: ConfigEntry, scope: TvScope
+    hass: HomeAssistant, entry: ConfigEntry, scope: TvScope, session: Any = None
 ) -> dict[str, Any]:
-    """The `perch/manifest` result for this scope."""
+    """The `perch/manifest` result for this scope. The door needs the connection's
+    `session`: its MAC is bound to it, and it is offered only on the home network."""
     area_reg = ar.async_get(hass)
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
@@ -163,7 +164,7 @@ def build_manifest(
         lights.append(
             {
                 "id": entity_id,
-                "name": _name(hass, entity_id),
+                "name": entity_name(hass, entity_id),
                 "room_id": _area_of(entity_id, ent_reg, dev_reg),
                 "dimmable": bool(modes - _NOT_DIMMABLE),
             }
@@ -171,7 +172,7 @@ def build_manifest(
     cameras = [
         {
             "id": entity_id,
-            "name": _name(hass, entity_id),
+            "name": entity_name(hass, entity_id),
             "room_id": _area_of(entity_id, ent_reg, dev_reg),
         }
         for entity_id in sorted(scope.cameras)
@@ -179,7 +180,7 @@ def build_manifest(
     scenes = [
         {
             "id": entity_id,
-            "name": _name(hass, entity_id),
+            "name": entity_name(hass, entity_id),
             "purpose": "movie_night"
             if entity_id == scope.movie_scene
             else "paused"
@@ -188,7 +189,7 @@ def build_manifest(
         }
         for entity_id in sorted(scope.scenes)
     ]
-    return {
+    manifest = {
         "tv_id": scope.tv_id,
         "tv_name": scope.tv_name,
         "room": room(scope.room_id) if scope.room_id else None,
@@ -197,16 +198,28 @@ def build_manifest(
         "cameras": cameras,
         "doorbell": {"camera_id": scope.doorbell_camera} if scope.doorbell else None,
         "scenes": scenes,
-        "let_in_available": _let_in_available(hass, scope),
+        # `perch/let_in` is withdrawn; the protocol keeps the field, always false.
+        "let_in_available": False,
         "notify_available": _notify_available(hass),
     }
+    if doors := _doors(hass, scope, session):
+        manifest["doors"] = doors
+    return manifest
 
 
-def _let_in_available(hass: HomeAssistant, scope: TvScope) -> bool:
+def _doors(hass: HomeAssistant, scope: TvScope, session: Any) -> list[dict[str, Any]]:
+    from .door import door_advert  # noqa: PLC0415 - door imports this module
+
     runtime = get_runtime(hass)
-    return bool(
-        runtime and runtime.let_in and runtime.let_in.available_for(scope.let_in_allowed)
-    )
+    door = runtime.door if runtime else None
+    if (
+        door is None
+        or session is None
+        or not session.local
+        or not door.offered_to(scope.door_allowed)
+    ):
+        return []
+    return [door_advert(hass, door, session)]
 
 
 def _notify_available(hass: HomeAssistant) -> bool:

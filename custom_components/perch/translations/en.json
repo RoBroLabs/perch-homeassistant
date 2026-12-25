@@ -38,10 +38,10 @@
           "data": {
             "room_id": "This TV's room",
             "rooms": "Other rooms it may control",
-            "let_in_allowed": "This TV may let people in"
+            "door_allowed": "This TV may unlock the door"
           },
           "data_description": {
-            "let_in_allowed": "Off by default. The let-in PIN and a recent ring are still needed."
+            "door_allowed": "Off by default. A recent ring is always needed, and the door PIN unless you turned it off."
           }
         }
       },
@@ -70,7 +70,7 @@
           "restore_timeout": "Put the lights back after (minutes)",
           "advanced": "Advanced",
           "phone": "Tell my phone",
-          "let_in": "Let someone in"
+          "door": "Unlock the door"
         },
         "data_description": {
           "doorbell": "A binary sensor or event that fires when someone rings.",
@@ -92,7 +92,7 @@
           },
           "phone": {
             "name": "Tell my phone",
-            "description": "Perch can tell your phone when a request is ready to watch. Let-in lockout notices go to the same phones.",
+            "description": "Perch can tell your phone when a request is ready to watch. Door unlock and lockout notices go to the same phones.",
             "data": {
               "notify_services": "Phones to tell",
               "notify_request_ready": "Tell my phone when a request is ready",
@@ -104,20 +104,22 @@
               "notify_include_title": "Off by default, because the name shows on a locked phone. Without it the message is \"Your request is ready to watch\"."
             }
           },
-          "let_in": {
-            "name": "Let someone in",
-            "description": "When the doorbell rings, an allowed TV can run a script you choose, for example to unlock the door and lock it again. Perch never uses a lock itself. It works only within 2 minutes of a ring, only with the let-in PIN, and only on TVs you allow (open a TV and choose Reconfigure). Three wrong PINs lock it for 15 minutes, then 1 hour, then switch it off until you switch it on here again.",
+          "door": {
+            "name": "Unlock the door",
+            "description": "When the doorbell rings, a parent can unlock this door from a TV you allow (open a TV and choose Reconfigure). Perch unlocks only the lock you pick here, only within 2 minutes of a ring, and never locks it again. Three wrong PINs lock it for 15 minutes, then 1 hour, then switch it off until you switch it on here again. Scenes are not covered by these checks, so keep locks out of scenes your TVs may run. If you do not want this, do not pick a lock.",
             "data": {
-              "let_in_enabled": "Let someone in from Perch",
-              "let_in_script": "Script to run",
-              "let_in_pin": "New let-in PIN",
-              "let_in_pin_confirm": "New let-in PIN again"
+              "door_enabled": "Unlock the door from Perch",
+              "door_lock": "Door lock",
+              "door_pin_required": "Ask for the door PIN",
+              "door_pin": "New door PIN",
+              "door_pin_confirm": "New door PIN again"
             },
             "data_description": {
-              "let_in_enabled": "Off by default. Switching it on again after a lockout clears the lockout.",
-              "let_in_script": "Perch runs this script and nothing else.",
-              "let_in_pin": "6 to 12 digits. Use a PIN of its own, not one you use anywhere else. Leave empty to keep the current PIN. Home Assistant keeps only a scrambled copy.",
-              "let_in_pin_confirm": "Type the new PIN again."
+              "door_enabled": "Off by default. Switching it on again after a lockout clears the lockout.",
+              "door_lock": "The only lock Perch can unlock. Locks that need a code in Home Assistant are not supported. It all runs inside this integration, with no script or automation.",
+              "door_pin_required": "On by default. If you turn it off, the Admin PIN in the Perch app is the only check on who is asking before the door opens. The app does not ask for it again for 5 minutes, and Home Assistant does not check it.",
+              "door_pin": "6 to 12 digits. Use a PIN of its own, not one you use anywhere else. Leave empty to keep the current PIN. Home Assistant keeps only a scrambled copy.",
+              "door_pin_confirm": "Type the new PIN again."
             }
           }
         }
@@ -141,11 +143,13 @@
       "same_scene": "Movie night and Paused need different scenes.",
       "notify_unknown": "One of the phones you picked is no longer in Home Assistant.",
       "notify_needs_service": "Pick at least one phone to tell.",
-      "let_in_pin_mismatch": "The two PINs do not match.",
-      "let_in_pin_format": "The let-in PIN must be 6 to 12 digits.",
-      "let_in_needs_script": "Pick the script to run before switching let-in on.",
-      "let_in_needs_pin": "Set a let-in PIN before switching let-in on.",
-      "let_in_needs_doorbell": "Pick a doorbell trigger before switching let-in on. Let-in only works after a ring."
+      "door_pin_mismatch": "The two PINs do not match.",
+      "door_pin_format": "The door PIN must be 6 to 12 digits.",
+      "door_needs_lock": "Pick the door lock before switching this on.",
+      "door_lock_needs_code": "That lock needs a code in Home Assistant, so Perch cannot use it. Pick another lock.",
+      "door_name_too_long": "That lock's name is over 64 characters. Shorten it in Home Assistant, then pick it again.",
+      "door_needs_pin": "Set a door PIN, or turn off \"Ask for the door PIN\", before switching this on.",
+      "door_needs_doorbell": "Pick a doorbell trigger before switching this on. The door can only be unlocked after a ring."
     }
   }
 }

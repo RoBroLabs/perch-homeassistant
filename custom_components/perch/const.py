@@ -79,21 +79,25 @@ NOTIFY_OVERALL_HOUR = 30  # request notices in an hour, all TVs
 NOTIFY_REMEMBER = 500  # titles remembered for "once per title"
 NOTIFY_STORE_KEY = "perch.notify"
 
-# Let someone in (options section `let_in`; the TV allow flag is per subentry).
-CONF_LET_IN = "let_in"
-CONF_LET_IN_ENABLED = "let_in_enabled"
-CONF_LET_IN_SCRIPT = "let_in_script"
-CONF_LET_IN_PIN = "let_in_pin"  # form field only, never stored
-CONF_LET_IN_PIN_CONFIRM = "let_in_pin_confirm"  # form field only, never stored
-CONF_LET_IN_PIN_HASH = "let_in_pin_hash"
-CONF_LET_IN_ALLOWED = "let_in_allowed"
-LET_IN_LABEL = b"perch-letin-v1"
-LET_IN_PIN_MIN = 6
-LET_IN_PIN_MAX = 12
-LET_IN_PLAIN_LEN = 16  # the PIN is padded to this many bytes before sealing
-LET_IN_SEALED_LEN = 32 + 12 + LET_IN_PLAIN_LEN + 16
+# Unlock the door (options section `door`; the TV allow flag is per subentry).
+CONF_DOOR = "door"
+CONF_DOOR_ENABLED = "door_enabled"
+CONF_DOOR_LOCK = "door_lock"
+CONF_DOOR_PIN_REQUIRED = "door_pin_required"  # missing means required
+CONF_DOOR_PIN = "door_pin"  # form field only, never stored
+CONF_DOOR_PIN_CONFIRM = "door_pin_confirm"  # form field only, never stored
+CONF_DOOR_PIN_HASH = "door_pin_hash"
+CONF_DOOR_ALLOWED = "door_allowed"
+DOOR_LABEL = b"perch-door-v1"
+UNLOCK_LABEL = b"perch-unlock-v1"
+UNLOCK_REPLY_LABEL = b"perch-unlock-reply-v1"
+DOOR_NAME_MAX = 64  # characters; a longer name is refused, never cut
+PIN_MIN = 6
+PIN_MAX = 12
+PIN_PLAIN_LEN = 16  # the PIN is padded to this many bytes before sealing
+UNLOCK_SEALED_LEN = 32 + 12 + PIN_PLAIN_LEN + 16
 RING_WINDOW = timedelta(minutes=2)
-LET_IN_TRIES = 3  # wrong PINs before a lockout
-LET_IN_LOCKOUTS = (timedelta(minutes=15), timedelta(hours=1))  # then disabled
-LET_IN_SCRIPT_TIMEOUT = 10  # seconds to start the script
-LET_IN_STORE_KEY = "perch.let_in"
+DOOR_TRIES = 3  # wrong PINs before a lockout
+DOOR_LOCKOUTS = (timedelta(minutes=15), timedelta(hours=1))  # then disabled
+UNLOCK_WAIT = 10  # seconds to wait for the lock to report
+DOOR_STORE_KEY = "perch.door"
