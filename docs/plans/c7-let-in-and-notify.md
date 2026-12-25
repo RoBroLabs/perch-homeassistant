@@ -1,10 +1,9 @@
-# Plan: C-7 let-in, and notify
+# Plan: let-in and notify
 
-Unblocks two Perch work packages: WP-55 (let someone in from the doorbell overlay) and
-WP-66 (tell my phone when a request is ready, app issue #122). Spec: the Perch app's
-`docs/HOUSE-COMPANION.md` section 9, threat rows in 5.2 and milestone C-7.
+Covers two Perch app features: letting someone in from the doorbell overlay, and telling
+my phone when a request is ready.
 
-## Decisions (made by the project lead for an unattended run; the owner may change any)
+## Decisions
 
 1. Let-in runs a Home Assistant script the admin picks. The companion never calls a lock.
 2. The let-in PIN is its own PIN (not Plex, not Perch), 6 to 12 digits, set in options, kept
@@ -22,7 +21,7 @@ WP-66 (tell my phone when a request is ready, app issue #122). Spec: the Perch a
    helper sends the admin the let-in lockout notices.
 8. Every let-in request, allowed or refused, is a logbook entry naming the TV, never the PIN.
 9. `sealed_pin`: ephemeral X25519 to the companion's key, HKDF-SHA256, ChaCha20-Poly1305,
-   with test vectors. See "Sealing" below for where this departs from the brief.
+   with test vectors. See "Sealing" below for how the PIN is sealed.
 10. Protocol: drop the `x-reserved` markers for what is built, add a `disabled` refusal and
     the notify frames, stay compatible with a 0.1.2-era app, propose 0.2.0 (not tagged).
 
@@ -66,6 +65,6 @@ Phone confirm (decision 6). Any real Home Assistant or real lock. Tagging, relea
 
 ## Note on `protocol/`
 
-`AGENTS.md` says `protocol/` is a pinned copy of the app's protocol. Tonight the protocol
-change is made here first, on the lead's instruction, and `docs/notes/app-side-handover.md`
+`AGENTS.md` says `protocol/` is a pinned copy of the app's protocol. For this change the protocol
+was updated here first, and `docs/notes/app-side-handover.md`
 lists what the app repository must copy so both sides match again.

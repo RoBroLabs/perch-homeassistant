@@ -18,14 +18,14 @@ body:
     id: version
     attributes:
       label: Perch for Home Assistant version
-      placeholder: "0.1.1"
+      placeholder: "0.1.2"
     validations:
       required: true
   - type: input
     id: ha
     attributes:
       label: Home Assistant version
-      placeholder: "2026.11.0"
+      placeholder: "2026.10.4"
     validations:
       required: true
   - type: input

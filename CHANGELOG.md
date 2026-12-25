@@ -5,7 +5,7 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-Proposed as 0.2.0. Needs Perch app support (WP-55 and WP-66) to be useful.
+Planned as 0.2.0. Needs a Perch app version that supports the new features.
 
 ### Added
 - Let someone in: after a ring, an allowed TV can run a script the admin chose, with a let-in PIN of its own (6 to 12 digits, kept only as a salted scrypt hash). Checks, in order: let-in on, TV allowed (none by default), no lockout, a ring in the last 2 minutes not used yet, the PIN. One ring lets someone in once; a restart forgets the ring. Three wrong PINs lock it for 15 minutes, then 1 hour, then switch it off until the admin switches it on again; lockouts survive a restart and each one tells the admin's phones. Every request is a logbook entry naming the TV. The TV seals the PIN to the connection, so it is safe over plain http.
@@ -17,6 +17,9 @@ Proposed as 0.2.0. Needs Perch app support (WP-55 and WP-66) to be useful.
 - Light changes are sent to the TV in one push, gathered over 0.2 seconds, and the TV's scope is no longer rebuilt for every push.
 - Two rooms that share a light used by a Movie night or Paused scene no longer overwrite each other's saved light state.
 - Damaged entries in the saved room data are ignored, with one log line.
+
+### Changed
+- Documentation: features coming in 0.2.0 are marked as such, manual install uses the latest release, HACS wording reflects the default list, a release checklist was added and internal notes were trimmed.
 
 ## [0.1.2] - 2026-11-17
 

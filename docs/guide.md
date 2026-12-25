@@ -2,6 +2,8 @@
 
 Perch for Home Assistant is the companion for Perch, the Apple TV app by RoBroLabs. It lets Perch show the rooms, lights, scenes and cameras you choose, dim the lights while you watch, and show your doorbell camera when someone rings. Each TV is paired once with a code shown on the screen, so no Home Assistant token is ever stored on the TV. It works on your home network by default.
 
+**Coming in 0.2.0:** [Tell my phone](#tell-my-phone) and [Let someone in](#let-someone-in) are not in the current release, 0.1.2. Everything this guide says about them applies from 0.2.0.
+
 ## Requirements
 
 - Home Assistant 2026.8.0 or later.
@@ -15,17 +17,12 @@ Perch for Home Assistant is the companion for Perch, the Apple TV app by RoBroLa
 1. In HACS, search for **Perch for Home Assistant** and choose **Download**.
 2. Restart Home Assistant.
 
-If it is not listed, add it as a custom repository:
-
-1. In HACS, open the three-dots menu and choose **Custom repositories**.
-2. Paste `https://github.com/RoBroLabs/perch-homeassistant`, set the type to **Integration** and choose **Add**.
-3. Find **Perch for Home Assistant** and choose **Download**.
-4. Restart Home Assistant.
+Perch is in the HACS default list, so you do not need to add a custom repository.
 
 ### By hand
 
-1. Get the `custom_components/perch` folder from the repository (**Code > Download ZIP**) or from a release.
-2. Copy it into the `custom_components` folder in your Home Assistant configuration folder. Create `custom_components` if it does not exist.
+1. Open the [latest release](https://github.com/RoBroLabs/perch-homeassistant/releases/latest), download **Source code (zip)** under **Assets** and unzip it. Do not use **Code > Download ZIP**, which can contain unreleased work.
+2. Copy its `custom_components/perch` folder into the `custom_components` folder in your Home Assistant configuration folder. Create `custom_components` if it does not exist.
 3. Restart Home Assistant.
 
 ## Add the integration and pair a TV
@@ -60,8 +57,8 @@ Each TV has a scope: the rooms you give it and the cameras and scenes you chose 
 - Set the lights in its own room while it plays something (see [Moods](#moods)).
 - Be told when your doorbell rings, with the doorbell camera if you chose one (see [Doorbell](#doorbell)).
 - Open snapshots and live views of the cameras in its scope.
-- Ask Perch to tell your phone when a request is ready to watch, if you switched that on (see [Tell my phone](#tell-my-phone)).
-- Ask Perch to run your let-in script after a ring, if you set it up and allowed that TV (see [Let someone in](#let-someone-in)).
+- Ask Perch to tell your phone when a request is ready to watch, if you switched that on (coming in 0.2.0, see [Tell my phone](#tell-my-phone)).
+- Ask Perch to run your let-in script after a ring, if you set it up and allowed that TV (coming in 0.2.0, see [Let someone in](#let-someone-in)).
 
 **It cannot:**
 
@@ -119,6 +116,8 @@ When it rings, every paired TV that is connected and has asked for doorbell aler
 
 ## Tell my phone
 
+*Coming in 0.2.0. Not in the current release.*
+
 Perch can tell your phone when something you asked for is ready to watch. Off until you set it up.
 
 1. Open **Configure** on the Perch entry and open **Tell my phone**.
@@ -130,6 +129,8 @@ The message says "Your request is ready to watch". Switch on **Include the title
 The same phones also get the let-in lockout notices.
 
 ## Let someone in
+
+*Coming in 0.2.0. Not in the current release.*
 
 When the doorbell rings, an allowed TV can let someone in by running a script you choose. Off until you set it up. Perch never uses a lock itself: your script does whatever you write in it, for example unlock the door, wait 30 seconds and lock it again.
 
@@ -169,12 +170,12 @@ Open **Configure** on the Perch entry. These apply to every TV.
 | Paused scene | Run when playback is paused. Must differ from the Movie night scene. | None |
 | Pairing attempts (under Advanced) | Wrong codes allowed before a pairing stops. From 3 to 10. | 5 |
 | Allow Perch through Home Assistant Cloud (under Advanced) | Lets a TV reach Perch through Home Assistant Cloud when away from home. Pairing still needs your home network. | Off |
-| Phones to tell (under Tell my phone) | The notify services Perch may use. | None |
-| Tell my phone when a request is ready (under Tell my phone) | See [Tell my phone](#tell-my-phone). | Off |
-| Include the title's name (under Tell my phone) | Puts the title in the message. Shows on a locked phone. | Off |
-| Let someone in from Perch (under Let someone in) | See [Let someone in](#let-someone-in). Switching it on again clears a lockout. | Off |
-| Script to run (under Let someone in) | The only thing let-in can do. | None |
-| New let-in PIN (under Let someone in) | 6 to 12 digits, typed twice. Leave empty to keep the current one. | None |
+| Phones to tell (under Tell my phone), from 0.2.0 | The notify services Perch may use. | None |
+| Tell my phone when a request is ready (under Tell my phone), from 0.2.0 | See [Tell my phone](#tell-my-phone). | Off |
+| Include the title's name (under Tell my phone), from 0.2.0 | Puts the title in the message. Shows on a locked phone. | Off |
+| Let someone in from Perch (under Let someone in), from 0.2.0 | See [Let someone in](#let-someone-in). Switching it on again clears a lockout. | Off |
+| Script to run (under Let someone in), from 0.2.0 | The only thing let-in can do. | None |
+| New let-in PIN (under Let someone in), from 0.2.0 | 6 to 12 digits, typed twice. Leave empty to keep the current one. | None |
 
 Rooms and lights are set per TV, not here (see [Per-TV setup](#per-tv-setup)).
 
