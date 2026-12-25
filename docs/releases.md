@@ -33,6 +33,10 @@ Update [the changelog](../CHANGELOG.md) in the same pull request.
    then marked Ready or Hold, together with its rollback plan. A changed commit
    needs review of the difference, a fresh build, fresh tests and a new Ready.
 
+A documents-only security correction may go straight to `main` by a one-off pull
+request that changes only documents, is reviewed by a different model and is
+merged by a maintainer, then is carried back into `release` by a merge-commit pull request.
+
 `main` requires an up-to-date pull request with green `hacs`, `hassfest`,
 `pytest (HA 2026.8.3)`, `pytest (HA 2026.9.4)` and `pytest (HA 2026.10.4)`.
 `owner-check` also runs. When changing the matrix, arrange for a maintainer
