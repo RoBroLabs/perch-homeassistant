@@ -4,7 +4,7 @@
 [![build](https://img.shields.io/github/actions/workflow/status/RoBroLabs/perch-homeassistant/tests.yml?branch=main&label=build)](https://github.com/RoBroLabs/perch-homeassistant/actions/workflows/tests.yml)
 [![validate](https://img.shields.io/github/actions/workflow/status/RoBroLabs/perch-homeassistant/validate.yml?branch=main&label=validate)](https://github.com/RoBroLabs/perch-homeassistant/actions/workflows/validate.yml)
 [![license](https://img.shields.io/github/license/RoBroLabs/perch-homeassistant?label=license)](https://github.com/RoBroLabs/perch-homeassistant/blob/main/LICENSE)
-[![HACS](https://img.shields.io/badge/HACS-custom-orange)](https://hacs.xyz)
+[![HACS](https://img.shields.io/badge/HACS-default-orange)](https://hacs.xyz)
 [![last commit](https://img.shields.io/github/last-commit/RoBroLabs/perch-homeassistant?label=last%20commit)](https://github.com/RoBroLabs/perch-homeassistant/commits/main)
 [![commit activity](https://img.shields.io/github/commit-activity/m/RoBroLabs/perch-homeassistant?label=commit%20activity)](https://github.com/RoBroLabs/perch-homeassistant/commits/main)
 [![installs](https://img.shields.io/badge/dynamic/json?label=installs&color=41BDF5&cacheSeconds=15600&url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.perch.total)](https://analytics.home-assistant.io/custom_integrations.json)
@@ -20,7 +20,7 @@ Perch is the Apple TV app by RoBroLabs. This integration lets Perch show the roo
 
 ## Install
 
-Easiest install is through HACS:
+Perch for Home Assistant is in the HACS default list, so you can find it in HACS by name. Or open it straight from here:
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=RoBroLabs&repository=perch-homeassistant&category=integration)
 
@@ -46,15 +46,15 @@ Start on the TV first. A pairing lasts 5 minutes and works only on your home net
 - Dim the lights in the TV's room while a film plays, and put them back afterwards.
 - Show your doorbell camera on the TV when someone rings.
 - Give each TV its own scope, so one TV can see less than another.
-- Tell your phone when a request is ready to watch, if you switch it on.
-- Let someone in after a ring by running a script you choose, with a let-in PIN, on TVs you allow. Off by default.
+- Coming in 0.2.0, not in the current release: tell your phone when a request is ready to watch, if you switch it on.
+- Coming in 0.2.0, not in the current release: let someone in after a ring by running a script you choose, with a let-in PIN, on TVs you allow. Off by default.
 
 What Perch never does:
 
 - Use anything outside a TV's scope.
 - Store a Home Assistant token on the TV.
 - Pair from outside your home network.
-- Open a door or touch a lock. It can only ask to run your let-in script, which Home Assistant runs only after a ring and with the right PIN.
+- Use a lock itself. It runs only the scenes and scripts you allow, and a TV needs no PIN to run an allowed scene. A scene can contain anything, so keep locks and door openers out of scenes allowed for TVs. A scene set as Movie night or Paused also runs by itself, with no PIN, when a film starts or playback pauses. Allowed scenes have worked this way in every release since 0.1.0, including the current 0.1.2. The only script is the let-in script, coming in 0.2.0, which Home Assistant runs only after a ring and with the right PIN.
 
 ## Need more?
 
