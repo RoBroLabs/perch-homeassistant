@@ -64,7 +64,8 @@ which older version to select in HACS. They must downgrade themselves.
    version and check that Perch loads and paired TVs still work. Record both
    versions, the Home Assistant version, the date and the result in the release
    pull request.
-5. **Tag:** `X.Y.Z`, with no `v`, on the merge commit on `main`.
+5. **Tag:** `X.Y.Z`, with no `v`, on the merge commit on `main` (urgent fixes
+   published from a patch branch: the tested commit on that branch).
 6. **Release notes:** copy that version's section of the changelog into the
    GitHub release for the tag.
 
