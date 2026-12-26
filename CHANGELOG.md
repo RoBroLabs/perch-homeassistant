@@ -22,6 +22,7 @@ Planned as 0.2.0. Needs a Perch app version that supports the new features.
 - Damaged entries in the saved room data are ignored, with one log line.
 
 ### Changed
+- Documentation: the developer notes now say how the code is laid out.
 - Documentation: features coming in 0.2.0 are marked as such, manual install uses the latest release, HACS wording reflects the default list, a release checklist was added, internal notes were trimmed, and the safety wording now says what Perch can do with a lock and what an allowed scene can do.
 - Documentation: the release policy allows a one-off documents-only security correction straight to `main`.
 - Protocol copy brought up to date with the Perch app: example `invalid_format` and `unavailable` errors for `perch/unlock`, and the `perch/let_in` note now says the script let-in has been removed.

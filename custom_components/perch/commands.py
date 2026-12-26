@@ -1,4 +1,4 @@
-"""The `perch/*` commands: manifest, states and camera.
+"""The `perch/*` commands a paired TV can send.
 
 Every command takes the TV id the connection was bound to by the auth handshake
 and builds that TV's scope itself. Nothing in a frame is ever used for scope.
