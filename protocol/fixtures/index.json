@@ -284,6 +284,14 @@
     "def": "ErrorResultFrame"
   },
   {
+    "file": "commands/unlock.error.invalid_format.json",
+    "def": "ErrorResultFrame"
+  },
+  {
+    "file": "commands/unlock.error.unavailable.json",
+    "def": "ErrorResultFrame"
+  },
+  {
     "file": "commands/unlock.result.not_local.json",
     "def": "UnlockResultFrame"
   },

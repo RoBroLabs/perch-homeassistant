@@ -83,7 +83,7 @@ Error codes: `not_allowed`, `not_found`, `invalid_format`, `refused_for_role`, `
 
 `EventItem {id, camera_id, label, started_at, ended_at or null, snapshot_url, clip_url or null, expires_at}`.
 
-`perch/let_in` is WITHDRAWN (`"x-withdrawn": true` in the schema): `perch/unlock` replaces it and it will not be built. Released companions (0.1.x) answer error `not_supported_yet`. The unreleased 0.2.0 code in `perch-homeassistant` still implements it and must drop it before release. A TV does not send it. Its schema entries and fixtures stay, and `let_in_available` stays in the manifest and must be false, because removing them would change the number.
+`perch/let_in` is WITHDRAWN (`"x-withdrawn": true` in the schema): `perch/unlock` replaces it and it will not be built. Released companions (0.1.x) answer error `not_supported_yet`. The companion dropped it before 0.2.0 was released. A TV does not send it. Its schema entries and fixtures stay, and `let_in_available` stays in the manifest and must be false, because removing them would change the number.
 
 There is no `perch/doorbell` command; the doorbell is only the `doorbell` topic.
 
