@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .fakes import setup_lights
-from .test_endpoint import PLAYBACK, client, cmd, connect, world  # noqa: F401
+from .test_endpoint import client,cmd, connect, world  # noqa: F401
 
 
 async def _playback(ws, state, cid=9):

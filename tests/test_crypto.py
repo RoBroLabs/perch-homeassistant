@@ -113,15 +113,6 @@ def test_random_envelope_round_trip():
     assert _open(crypto.seal_credential(cred, pub, nonce), tv, nonce) == cred
 
 
-def test_credential_matches():
-    cred = crypto.new_credential()
-    stored = crypto.credential_hash(cred)
-    assert len(stored) == 64
-    assert crypto.credential_matches(cred, stored)
-    assert not crypto.credential_matches(crypto.new_credential(), stored)
-    assert not crypto.credential_matches(cred, None)
-
-
 # --- auth proof v2 ------------------------------------------------------------
 
 

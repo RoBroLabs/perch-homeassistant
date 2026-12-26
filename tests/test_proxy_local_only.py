@@ -8,7 +8,6 @@ what it is given. The test client connects from 127.0.0.1.
 from __future__ import annotations
 
 from aiohttp.client_exceptions import WSServerHandshakeError
-import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.setup import async_setup_component

@@ -29,7 +29,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from .commands import TOPICS, light_state
+from .commands import light_state
 from .const import CONF_DOORBELL, STATE_PUSH_DELAY
 from .door import Ring
 from .scope import TvScope, build_scope
