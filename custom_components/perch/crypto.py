@@ -70,13 +70,6 @@ def credential_hash(credential: bytes) -> str:
     return hashlib.sha256(credential).hexdigest()
 
 
-def credential_matches(credential: bytes, stored_hash: str | None) -> bool:
-    """Constant-time compare; uses a dummy hash when nothing is stored."""
-    expected = _DUMMY_HASH if stored_hash is None else stored_hash
-    matches = hmac.compare_digest(credential_hash(credential), expected)
-    return matches and stored_hash is not None
-
-
 _DUMMY_PUB = (
     X25519PrivateKey.from_private_bytes(hashlib.sha256(b"perch-dummy-tv").digest())
     .public_key()
