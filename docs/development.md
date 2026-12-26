@@ -24,10 +24,10 @@ The integration is in `custom_components/perch/`. A TV pairs over HTTP (`views.p
 | `config_flow.py` | Adding Perch, pairing a TV, per-TV setup and the options. |
 | `views.py` | The pairing and WebSocket web addresses. |
 | `pairing.py` | The pending pairing and the rate limits, held in memory. |
-| `access.py` | Who may connect: home network only, unless Home Assistant Cloud is allowed. |
+| `access.py` | Who may connect: home network only, unless Home Assistant Cloud is allowed. Pairing is always home network only. |
 | `endpoint.py` | One TV's WebSocket connection: authentication, frames and closing. |
 | `commands.py` | What each command does. |
-| `scope.py` | One TV's lights, cameras and scenes, and the manifest sent to it. |
+| `scope.py` | One TV's rooms, lights, cameras, scenes, doorbell and door access, and the manifest sent to it. |
 | `hub.py` | Pushes to the TV: doorbell, light states and manifest changes. |
 | `moods.py` | Dims the lights while something plays and puts them back. |
 | `door.py` | Unlocking the door. |
