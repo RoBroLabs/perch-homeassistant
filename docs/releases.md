@@ -1,8 +1,7 @@
 # Perch for Home Assistant releases
 
 `main` tracks production. Check the GitHub release offered by HACS for the live
-version. During the transition, 0.1.2 is live and 0.2.0 on `main` is unreleased.
-Test a downgrade from 0.2.0 to the previous good version before publishing 0.2.0.
+version. Test a downgrade to the previous good version before publishing.
 
 ## Prepare changes
 
@@ -78,5 +77,5 @@ which older version to select in HACS. They must downgrade themselves.
 Only critical failures or security faults affecting users qualify. Development
 tools follow the ordinary route. Branch from the live tag, raise the patch
 number and run every gate above scoped to the fix. While `main` contains later
-unreleased work, publish from the patch branch (currently 0.1.3 from 0.1.2).
+unreleased work, publish from the patch branch.
 Carry the fix back to `release`. Restart any frozen build and testing.

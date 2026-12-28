@@ -5,7 +5,9 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-Planned as 0.2.0. Needs a Perch app version that supports the new features.
+## [0.2.0] - 2026-12-28
+
+Restart Home Assistant after updating. Paired TVs, rooms and options are kept. Needs a Perch app version that supports the new features.
 
 ### Added
 - Unlock the door: after a ring, a parent can unlock one door from an allowed TV. The admin adds the lock; with no lock added, Perch cannot unlock anything itself. Checks, in order: unlocking on, TV allowed (none by default), no lockout, a ring in the last 2 minutes not used yet, the door PIN. The PIN (6 to 12 digits, kept only as a salted scrypt hash) is on by default and can be turned off; the app's Admin PIN is then the only check on who is asking. The parents-only rule and the Admin PIN are in the Perch app. Locks that need a code in Home Assistant are not supported, and no lock codes are stored. Home network only. One ring unlocks once; a restart forgets the ring. Perch only unlocks, it never locks the door again. Three wrong PINs lock it for 15 minutes, then 1 hour, then switch it off until the admin switches it on again; lockouts survive a restart. Every request is a logbook entry naming the TV, and each time Perch asks the lock to unlock, and each lockout, tells the phones the admin picked. If no phone is picked, unlocks and lockouts send no phone message. Every request is still in the logbook. The TV seals the PIN to the connection, so it is safe over plain http. It all runs inside the integration, with no script or automation outside it.
@@ -23,9 +25,10 @@ Planned as 0.2.0. Needs a Perch app version that supports the new features.
 
 ### Changed
 - Documentation: the developer notes now say how the code is laid out.
-- Documentation: features coming in 0.2.0 are marked as such, manual install uses the latest release, HACS wording reflects the default list, a release checklist was added, internal notes were trimmed, and the safety wording now says what Perch can do with a lock and what an allowed scene can do.
+- Documentation: manual install uses the latest release, HACS wording reflects the default list, a release checklist was added, internal notes were trimmed, and the safety wording now says what Perch can do with a lock and what an allowed scene can do.
 - Documentation: the release policy allows a one-off documents-only security correction straight to `main`.
 - Protocol copy brought up to date with the Perch app: example `invalid_format` and `unavailable` errors for `perch/unlock`, and the `perch/let_in` note now says the script let-in has been removed.
+- Documentation: update, door lock and downgrade steps were added. Going back to 0.1.2 keeps TVs paired, but saving **Configure** there removes the door and **Tell my phone** settings.
 - Code tidy-up: an unused credential check and unused imports were removed. No change in behaviour.
 
 ## [0.1.2] - 2026-11-17

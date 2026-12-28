@@ -14,7 +14,7 @@ Include what you found, how to reproduce it, and the versions of Perch for Home 
 and Home Assistant you used. You will get a reply within a few days, and a fix or a plan
 before any details are made public.
 
-Perch can unlock one door, and only if you add its lock (coming in 0.2.0, not in the current release). Perch
+Perch can unlock one door, and only if you add its lock. Perch
 unlocks only that lock, only within 2 minutes of a doorbell ring that has not been used yet, only from a TV you
 allowed and only over your home network. It asks for the door PIN unless you turn the PIN off, and wrong PINs lock
 it. Perch never locks the door again. If you do not add a lock, Perch cannot unlock anything itself.
