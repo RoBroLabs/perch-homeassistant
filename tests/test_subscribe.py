@@ -12,7 +12,6 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.perch.scope import build_scope
 
-from .fakes import setup_lights
 from .schema import validate
 from .test_endpoint import _ent, client, cmd, connect, recv, world  # noqa: F401
 

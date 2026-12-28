@@ -46,15 +46,16 @@ from .const import (
     CONF_ALLOW_CLOUD,
     CONF_CAMERAS,
     CONF_CREDENTIAL_HASH,
+    CONF_DOOR,
+    CONF_DOOR_ALLOWED,
+    CONF_DOOR_ENABLED,
+    CONF_DOOR_LOCK,
+    CONF_DOOR_PIN,
+    CONF_DOOR_PIN_CONFIRM,
+    CONF_DOOR_PIN_HASH,
+    CONF_DOOR_PIN_REQUIRED,
     CONF_DOORBELL,
     CONF_DOORBELL_CAMERA,
-    CONF_LET_IN,
-    CONF_LET_IN_ALLOWED,
-    CONF_LET_IN_ENABLED,
-    CONF_LET_IN_PIN,
-    CONF_LET_IN_PIN_CONFIRM,
-    CONF_LET_IN_PIN_HASH,
-    CONF_LET_IN_SCRIPT,
     CONF_MOVIE_SCENE,
     CONF_NOTIFY_INCLUDE_TITLE,
     CONF_NOTIFY_REQUEST_READY,
@@ -72,15 +73,18 @@ from .const import (
     DEFAULT_PAIRING_ATTEMPTS,
     DEFAULT_RESTORE_TIMEOUT,
     DOMAIN,
+    DOOR_NAME_MAX,
     MAX_PAIRING_ATTEMPTS,
     MAX_RESTORE_TIMEOUT,
     MIN_PAIRING_ATTEMPTS,
     MIN_RESTORE_TIMEOUT,
     SUBENTRY_TV,
 )
+from .door import lock_needs_code
 from .notify import registered_services
 from .pairing import CodeResult
 from .runtime import get_runtime
+from .scope import entity_name
 from .words import async_get_words
 
 NOTIFICATION_ID = "perch_pairing_aborted"
@@ -144,8 +148,8 @@ class PerchOptionsFlow(OptionsFlow):
     """
 
     _options: dict[str, Any]
-    _reset_let_in: bool = False
-    _let_in_shown: bool | None = None
+    _reset_door: bool = False
+    _door_shown: bool | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -155,7 +159,7 @@ class PerchOptionsFlow(OptionsFlow):
         if user_input is not None:
             advanced = user_input.get(CONF_ADVANCED, {})
             phone = user_input.get(CONF_PHONE, {})
-            let_in = user_input.get(CONF_LET_IN, {})
+            door = user_input.get(CONF_DOOR, {})
             options = {
                 CONF_CAMERAS: user_input.get(CONF_CAMERAS, []),
                 CONF_SCENES: user_input.get(CONF_SCENES, []),
@@ -171,8 +175,8 @@ class PerchOptionsFlow(OptionsFlow):
             }
             if user_input.get(CONF_DOORBELL):
                 options[CONF_DOORBELL] = user_input[CONF_DOORBELL]
-            errors = self._phone_options(phone, options) or await self._let_in_options(
-                let_in, options
+            errors = self._phone_options(phone, options) or await self._door_options(
+                door, options
             )
             if not errors:
                 self._options = options
@@ -221,8 +225,8 @@ class PerchOptionsFlow(OptionsFlow):
                 vol.Required(CONF_PHONE, default={}): section(
                     self._phone_schema(current), {"collapsed": True}
                 ),
-                vol.Required(CONF_LET_IN, default={}): section(
-                    self._let_in_schema(current), {"collapsed": True}
+                vol.Required(CONF_DOOR, default={}): section(
+                    self._door_schema(current), {"collapsed": True}
                 ),
             }
         )
@@ -250,68 +254,80 @@ class PerchOptionsFlow(OptionsFlow):
             }
         )
 
-    def _let_in_on(self) -> bool:
+    def _door_on(self) -> bool:
         runtime = get_runtime(self.hass)
-        if runtime is not None and runtime.let_in is not None:
-            return runtime.let_in.switched_on()
-        return bool(self.config_entry.options.get(CONF_LET_IN_ENABLED, False))
+        if runtime is not None and runtime.door is not None:
+            return runtime.door.switched_on()
+        return bool(self.config_entry.options.get(CONF_DOOR_ENABLED, False))
 
-    def _let_in_schema(self, current: Any) -> vol.Schema:
-        script = current.get(CONF_LET_IN_SCRIPT)
+    def _door_schema(self, current: Any) -> vol.Schema:
+        lock = current.get(CONF_DOOR_LOCK)
         secret = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
         # What the form shows now: only switching it from off to on is a re-enable.
-        self._let_in_shown = self._let_in_on()
+        self._door_shown = self._door_on()
         return vol.Schema(
             {
-                vol.Required(CONF_LET_IN_ENABLED, default=self._let_in_on()): BooleanSelector(),
+                vol.Required(CONF_DOOR_ENABLED, default=self._door_on()): BooleanSelector(),
                 vol.Optional(
-                    CONF_LET_IN_SCRIPT,
-                    description={"suggested_value": script} if script else None,
-                ): EntitySelector(EntitySelectorConfig(domain="script")),
-                vol.Optional(CONF_LET_IN_PIN): secret,
-                vol.Optional(CONF_LET_IN_PIN_CONFIRM): secret,
+                    CONF_DOOR_LOCK,
+                    description={"suggested_value": lock} if lock else None,
+                ): EntitySelector(EntitySelectorConfig(domain="lock")),
+                vol.Required(
+                    CONF_DOOR_PIN_REQUIRED,
+                    default=current.get(CONF_DOOR_PIN_REQUIRED, True) is not False,
+                ): BooleanSelector(),
+                vol.Optional(CONF_DOOR_PIN): secret,
+                vol.Optional(CONF_DOOR_PIN_CONFIRM): secret,
             }
         )
 
-    async def _let_in_options(
-        self, let_in: dict[str, Any], options: dict[str, Any]
+    async def _door_options(
+        self, door: dict[str, Any], options: dict[str, Any]
     ) -> dict[str, str]:
-        """Copy the let-in section into `options`. A new PIN is stored only as a
+        """Copy the door section into `options`. A new PIN is stored only as a
         slow salted hash; the PIN itself is never kept."""
         current = self.config_entry.options
-        enabled = bool(let_in.get(CONF_LET_IN_ENABLED, False))
-        script = let_in.get(CONF_LET_IN_SCRIPT) or None
-        pin = let_in.get(CONF_LET_IN_PIN) or ""
-        confirm = let_in.get(CONF_LET_IN_PIN_CONFIRM) or ""
-        pin_hash = current.get(CONF_LET_IN_PIN_HASH)
+        enabled = bool(door.get(CONF_DOOR_ENABLED, False))
+        lock = door.get(CONF_DOOR_LOCK) or None
+        pin_required = door.get(CONF_DOOR_PIN_REQUIRED, True) is not False
+        pin = door.get(CONF_DOOR_PIN) or ""
+        confirm = door.get(CONF_DOOR_PIN_CONFIRM) or ""
+        pin_hash = current.get(CONF_DOOR_PIN_HASH)
         if pin or confirm:
             if pin != confirm:
-                return {"base": "let_in_pin_mismatch"}
+                return {"base": "door_pin_mismatch"}
             if not crypto.valid_pin(pin):
-                return {"base": "let_in_pin_format"}
+                return {"base": "door_pin_format"}
             pin_hash = await self.hass.async_add_executor_job(crypto.hash_pin, pin)
         del pin, confirm
-        if enabled and not script:
-            return {"base": "let_in_needs_script"}
-        if enabled and not pin_hash:
-            return {"base": "let_in_needs_pin"}
+        if enabled and not lock:
+            return {"base": "door_needs_lock"}
+        # A lock is checked when it is picked and whenever unlocking is on.
+        if lock and (enabled or lock != current.get(CONF_DOOR_LOCK)):
+            if lock_needs_code(self.hass, lock):
+                return {"base": "door_lock_needs_code"}
+            if len(entity_name(self.hass, lock)) > DOOR_NAME_MAX:
+                return {"base": "door_name_too_long"}
+        if enabled and pin_required and not pin_hash:
+            return {"base": "door_needs_pin"}
         if enabled and not options.get(CONF_DOORBELL):
-            return {"base": "let_in_needs_doorbell"}
-        options[CONF_LET_IN_ENABLED] = enabled
-        if script:
-            options[CONF_LET_IN_SCRIPT] = script
+            return {"base": "door_needs_doorbell"}
+        options[CONF_DOOR_ENABLED] = enabled
+        options[CONF_DOOR_PIN_REQUIRED] = pin_required
+        if lock:
+            options[CONF_DOOR_LOCK] = lock
         if pin_hash:
-            options[CONF_LET_IN_PIN_HASH] = pin_hash
+            options[CONF_DOOR_PIN_HASH] = pin_hash
         # Turning it on while it shows off (switched off, or turned off by a
         # lockout) is the admin's re-enable: every lockout is forgotten.
-        shown = self._let_in_shown if self._let_in_shown is not None else self._let_in_on()
-        self._reset_let_in = enabled and not shown
+        shown = self._door_shown if self._door_shown is not None else self._door_on()
+        self._reset_door = enabled and not shown
         return {}
 
     async def _finish(self, data: dict[str, Any]) -> ConfigFlowResult:
         runtime = get_runtime(self.hass)
-        if self._reset_let_in and runtime is not None and runtime.let_in is not None:
-            await runtime.let_in.async_reset()
+        if self._reset_door and runtime is not None and runtime.door is not None:
+            await runtime.door.async_reset()
         return self.async_create_entry(data=data)
 
     def _phone_options(self, phone: dict[str, Any], options: dict[str, Any]) -> dict[str, str]:
@@ -416,7 +432,7 @@ class PairTvFlow(ConfigSubentryFlow):
                 data_updates={
                     CONF_ROOM_ID: room,
                     CONF_ROOMS: [room, *rooms],
-                    CONF_LET_IN_ALLOWED: bool(user_input.get(CONF_LET_IN_ALLOWED, False)),
+                    CONF_DOOR_ALLOWED: bool(user_input.get(CONF_DOOR_ALLOWED, False)),
                 },
             )
         room = subentry.data.get(CONF_ROOM_ID)
@@ -430,8 +446,8 @@ class PairTvFlow(ConfigSubentryFlow):
                     CONF_ROOMS, description={"suggested_value": others}
                 ): AreaSelector(AreaSelectorConfig(multiple=True)),
                 vol.Required(
-                    CONF_LET_IN_ALLOWED,
-                    default=subentry.data.get(CONF_LET_IN_ALLOWED) is True,
+                    CONF_DOOR_ALLOWED,
+                    default=subentry.data.get(CONF_DOOR_ALLOWED) is True,
                 ): BooleanSelector(),
             }
         )

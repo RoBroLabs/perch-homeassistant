@@ -1,0 +1,11 @@
+{
+  "id": 11,
+  "type": "result",
+  "success": true,
+  "result": {
+    "opened": true,
+    "refusal": null,
+    "lock_state": "locked",
+    "mac": "nwl73xDuICpKsqabGwD3wRmMT75aIfwBhDsUUcb4dy8="
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": 11,
+  "type": "result",
+  "success": true,
+  "result": {
+    "opened": false,
+    "refusal": "door_unavailable",
+    "lock_state": "unknown",
+    "mac": "Vd/1VZtKfBGIAWIWaVGfEC44gBhAKVZZliVGHavGW4c="
+  }
+}

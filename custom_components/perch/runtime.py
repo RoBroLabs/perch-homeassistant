@@ -14,7 +14,7 @@ from .pairing import PairingManager, RateLimiter
 
 if TYPE_CHECKING:
     from .hub import PushHub
-    from .let_in import LetIn
+    from .door import Door
     from .moods import MoodEngine
     from .notify import PhoneNotifier
     from aiohttp import web
@@ -67,7 +67,7 @@ class PerchRuntime:
     moods: MoodEngine | None = None
     hub: PushHub | None = None
     notifier: PhoneNotifier | None = None
-    let_in: LetIn | None = None
+    door: Door | None = None
 
 
 @callback

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-import voluptuous as vol
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.config_entries import ConfigSubentryData
@@ -54,7 +53,8 @@ async def test_options_round_trip(hass):
         "notify_services": [],
         "notify_request_ready": False,
         "notify_include_title": False,
-        "let_in_enabled": False,
+        "door_enabled": False,
+        "door_pin_required": True,
     }
     assert type(entry.options["restore_timeout"]) is int
     assert type(entry.options["pairing_attempts"]) is int
@@ -143,7 +143,7 @@ async def test_reconfigure_stores_rooms_and_keeps_keys(hass):
         "credential_hash": "H",
         "room_id": lounge.id,
         "rooms": [lounge.id, kitchen.id],
-        "let_in_allowed": False,
+        "door_allowed": False,
     }
     # The device survives the update.
     reg = dr.async_get(hass)
