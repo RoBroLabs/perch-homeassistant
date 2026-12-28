@@ -21,7 +21,7 @@ Perch is in the HACS default list, so you do not need to add a custom repository
 
 Install the Perch update when Home Assistant offers it under **Settings**, then restart Home Assistant. Paired TVs, rooms and options are kept. If HACS does not offer a new release yet, open Perch in HACS, open the three-dots menu and choose **Update information**.
 
-To go back to an older version, choose it in HACS and restart. See [Going back to 0.1.2](#going-back-to-012) if you added a door lock.
+To go back to an older version, open Perch in HACS, open the three-dots menu, choose **Redownload**, pick the version under **Need a different version?**, then restart Home Assistant. See [Going back to 0.1.2](#going-back-to-012) if you added a door lock.
 
 ### By hand
 
@@ -38,7 +38,7 @@ You do this once per TV. You never type a token or a password.
 3. On the TV, open Perch and choose to pair with Home Assistant. The TV shows a 6-digit code.
 4. In Home Assistant, on the Perch entry, choose **Pair a TV** and type the code.
 5. Home Assistant shows four words and the TV shows four words. If they are the same, choose **The words match**. If not, choose **They do not match** and start again.
-6. Set the TV's room: on the Perch entry, find the TV's row, open its three-dots menu and choose **Reconfigure** (see [Per-TV setup](#per-tv-setup)).
+6. Set the TV's room: on the Perch entry, find the TV's row and choose the cog (**Configure**) on that row (see [Per-TV setup](#per-tv-setup)).
 
 Start on the TV first. Home Assistant can only pair a TV that is waiting, and a pairing lasts 5 minutes. Pairing works only on your home network, never through Home Assistant Cloud.
 
@@ -77,7 +77,7 @@ Each TV has a scope: the rooms you give it and the cameras and scenes you chose 
 
 ## Per-TV setup
 
-Go to **Settings > Devices & services > Perch for Home Assistant**, find the TV's row, open its three-dots menu and choose **Reconfigure**.
+Go to **Settings > Devices & services > Perch for Home Assistant**, find the TV's row and choose the cog (**Configure**) on that row.
 
 - **This TV's room:** a Home Assistant area. The TV's lights and its moods work on this room.
 - **Other rooms it may control:** optional extra areas. The TV's own room is always included.
@@ -117,7 +117,7 @@ Choose a doorbell trigger in Options. It can be:
 - a `binary_sensor` (a ring is a change from off to on), or
 - an `event` entity (a ring is any new event).
 
-For [Unlock the door](#unlock-the-door) : if the event entity lists a `ring` event type, only a `ring` event opens the 2 minute window. If it does not list `ring`, every event from that entity opens it, so pick an entity that fires only when someone rings. The TV is still told about the other events.
+For [Unlock the door](#unlock-the-door): if the event entity lists a `ring` event type, only a `ring` event opens the 2 minute window. If it does not list `ring`, every event from that entity opens it, so pick an entity that fires only when someone rings. The TV is still told about the other events.
 
 When it rings, every paired TV that is connected and has asked for doorbell alerts is told straight away. The alert carries the time and, if you chose one, the doorbell camera. If that camera is not one of your chosen cameras, no camera is sent. The doorbell is not limited to a room. A TV that is not connected at that moment misses the ring.
 
@@ -147,15 +147,11 @@ If you are not happy for a TV to unlock your door, do not add a lock. Everything
 
 1. Make sure a doorbell trigger is chosen in Options.
 2. Open **Configure** on the Perch entry and open **Unlock the door**. Pick the lock, type a door PIN twice (6 to 12 digits; use one of its own, not a PIN you use anywhere else, and 8 or more digits if you can), and switch on **Unlock the door from Perch**. Choose **Submit**, and **Submit** again if a **Doorbell and scenes** page follows: nothing is saved until you do.
-3. For each TV that may do it, open the TV, choose **Reconfigure** and switch on **This TV may unlock the door**. No TV may by default. The TV needs a room before this page can be saved.
+3. For each TV that may do it, on the TV's row, choose the cog (**Configure**), check that **This TV's room** is set, switch on **This TV may unlock the door** and choose **Submit**. No TV may by default. The TV needs a room before this page can be saved.
 
 To change the lock, pick another one in **Door lock** and submit. To remove it, switch off **Unlock the door from Perch**, clear **Door lock** and submit; the lock cannot be cleared while unlocking is on.
 
 If Home Assistant has no lock, **Door lock** has nothing to pick, and switching unlocking on says "Pick the door lock before switching this on." If the lock you pick needs a code, the form says "That lock needs a code in Home Assistant, so Perch cannot use it. Pick another lock." and nothing is saved until you clear it or pick another.
-
-### Going back to 0.1.2
-
-Perch 0.1.2 loads the same setup, and paired TVs stay paired. It cannot use a lock, so the door is not offered to any TV. If you save **Configure** while on 0.1.2, the door lock, door PIN and **Tell my phone** settings are removed, and you set them up again after updating. The TVs you allowed to unlock stay allowed, so check them under **Reconfigure**.
 
 After a ring, the doorbell panel on an allowed TV offers a parent the unlock. Teen and Kids profiles never see it. The app asks for the Admin PIN unless it was typed in the last 5 minutes, then for the door PIN if it is on. Home Assistant checks, in this order: unlocking is on, this TV is allowed, no lockout, a ring in the last 2 minutes that has not been used, and the door PIN if it is on. Only then does it unlock the door. One ring unlocks the door once. A restart forgets the ring. It works only on your home network, even if you allow Perch through Home Assistant Cloud.
 
@@ -178,6 +174,10 @@ Every request, unlocked or refused, is a logbook entry naming the TV. Each time 
 The PIN the TV sends is sealed so that only this Home Assistant, on that connection, can read it, even over plain http.
 
 Scenes are separate from all of this. A scene can contain anything, and a TV needs no PIN to run an allowed scene, so keep locks and door openers out of scenes allowed for TVs. A scene set as Movie night or Paused also runs by itself, with no PIN, when a film starts or resumes, or playback pauses.
+
+### Going back to 0.1.2
+
+Perch 0.1.2 loads the same setup, and paired TVs stay paired. It cannot use a lock, so the door is not offered to any TV. If you save **Configure** while on 0.1.2, the door lock, door PIN and **Tell my phone** settings are removed, and you set them up again after updating. If you do not save it, your door settings are kept and work again after you update. The TVs you allowed to unlock stay allowed, so check each one: on the TV's row, choose the cog (**Configure**).
 
 ## Camera events
 
@@ -237,7 +237,7 @@ Both must be on the same network. If you are away from home, switch on **Allow P
 Restart Home Assistant once, then check **Settings > Devices & services > Perch for Home Assistant** for errors. Paired TVs stay paired across restarts. If it keeps failing, [open an issue](https://github.com/RoBroLabs/perch-homeassistant/issues) with your Home Assistant version and a debug log.
 
 **Moods are not dimming.**
-Check, in order: the TV has a room (Reconfigure); it is after sunset; lighting is on for that profile in the app; you did not use skip tonight; the room's lights are on, dimmable and above the mood level; and you did not change one by hand.
+Check, in order: the TV has a room (on the TV's row, choose the cog (**Configure**)); it is after sunset; lighting is on for that profile in the app; you did not use skip tonight; the room's lights are on, dimmable and above the mood level; and you did not change one by hand.
 
 **The doorbell does not show.**
 Check that a trigger is chosen in Options, that it is a `binary_sensor` or `event` entity, and that the TV is connected. For a camera picture, choose a doorbell camera from your chosen cameras.

@@ -27,7 +27,7 @@ Perch needs no Home Assistant token. Everything below is done in the Home Assist
 ## What you should see
 
 - A device for the TV on the Perch integration page, named as the TV is.
-- Open the TV's entry and choose Reconfigure to set its room and the other rooms it may control. Until a room is set the TV has no room.
+- On the TV's row, choose the cog (**Configure**) to set its room and the other rooms it may control. Until a room is set the TV has no room.
 - The TV shows its room, lights, cameras, doorbell and scenes.
 - A camera snapshot and a live stream open on the TV.
 

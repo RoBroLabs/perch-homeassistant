@@ -42,7 +42,7 @@ You do this once per TV. You never type a token or a password.
 2. On the TV, open Perch and choose to pair with Home Assistant. The TV shows a 6-digit code.
 3. In Home Assistant, on the Perch entry, choose **Pair a TV** and type the code.
 4. Home Assistant and the TV each show four words. If they match, choose **The words match**. If not, choose **They do not match** and start again.
-5. Set the TV's room: on the TV's row, open the three-dots menu and choose **Reconfigure**.
+5. Set the TV's room: on the TV's row, choose the cog (**Configure**).
 
 Start on the TV first. A pairing lasts 5 minutes and works only on your home network.
 
@@ -54,7 +54,7 @@ Optional. It needs version 0.2.0 or later, a Perch app version with door unlock,
 2. Choose a **Doorbell trigger**, if you have not already.
 3. Open **Unlock the door**. Pick the **Door lock**, type a PIN in **New door PIN** and **New door PIN again**, and switch on **Unlock the door from Perch**.
 4. Choose **Submit**. If a **Doorbell and scenes** page follows, choose **Submit** there too: nothing is saved until you do.
-5. For each TV that may unlock: on the TV's row, open the three-dots menu, choose **Reconfigure**, switch on **This TV may unlock the door** and choose **Submit**.
+5. For each TV that may unlock: on the TV's row, choose the cog (**Configure**), check that **This TV's room** is set, switch on **This TV may unlock the door** and choose **Submit**.
 
 To change the lock, pick another one in the same place. To remove it, switch off **Unlock the door from Perch**, clear **Door lock** and submit. Read [Unlock the door](https://github.com/RoBroLabs/perch-homeassistant/blob/main/docs/guide.md#unlock-the-door) before you switch it on.
 
