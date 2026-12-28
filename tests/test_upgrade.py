@@ -59,6 +59,23 @@ def _forget_perch() -> dict:
     return {n: sys.modules.pop(n) for n in names}
 
 
+class _Client:
+    """A web client made at first use: making one freezes the router, so Perch
+    must have registered its views by then."""
+
+    def __init__(self, hass, factory) -> None:
+        self._hass, self._factory, self._client = hass, factory, None
+
+    async def ws_connect(self, path):
+        if self._client is None:
+            self._client = await self._factory(self._hass.http.app)
+        return await self._client.ws_connect(path)
+
+    async def close(self) -> None:
+        if self._client is not None:
+            await self._client.close()
+
+
 @asynccontextmanager
 async def _running(code: str | None, aiohttp_client):
     """Start Home Assistant with `code` (None: this checkout), then stop it."""
@@ -76,7 +93,7 @@ async def _running(code: str | None, aiohttp_client):
                 assert await hass.config_entries.async_setup(entry.entry_id)
             await hass.async_block_till_done()
             with patch("custom_components.perch.endpoint.HEARTBEAT", None, create=True):
-                client = await aiohttp_client(hass.http.app)
+                client = _Client(hass, aiohttp_client)
                 try:
                     yield hass, client
                 finally:
@@ -118,7 +135,7 @@ def _saved(entry):
 async def _add_perch_as_old(hass, tv: Tv, room: str) -> None:
     """Add Perch, pair a TV, give it a room and pick options, through 0.1.2's
     own flows."""
-    from custom_components.perch import crypto  # the 0.1.2 module  # noqa: PLC0415
+    from custom_components.perch import crypto  # the 0.1.2 module
 
     flow = await hass.config_entries.flow.async_init("perch", context={"source": "user"})
     await hass.config_entries.flow.async_configure(flow["flow_id"], {})
@@ -256,7 +273,7 @@ async def test_upgrade_keeps_pairing_rooms_and_options(
 async def test_downgrade_with_a_door_lock_chosen(
     hass_storage, old_code, aiohttp_client, socket_enabled
 ):
-    tv, saved, _ = await _install_old(old_code, aiohttp_client)
+    tv, _, _ = await _install_old(old_code, aiohttp_client)
     async with _running(None, aiohttp_client) as (hass, client):
         entry = _entry(hass)
         await _door(hass, entry, {
