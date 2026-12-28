@@ -861,6 +861,22 @@ async def test_options_without_a_pin(hass, world):
     assert world.entry.options["door_pin_required"] is False
 
 
+async def test_options_choose_change_and_remove_the_lock(hass, world):
+    """From a new entry. Removing needs unlocking off; the PIN is kept."""
+    on = {"door_enabled": True, "door_lock": LOCK}
+    await _options(hass, world.entry, {**on, **_pins("90817263")})
+    pin_hash = world.entry.options["door_pin_hash"]
+    await _options(hass, world.entry, {**on, "door_lock": "lock.back_door"})
+    assert world.entry.options["door_lock"] == "lock.back_door"
+    assert world.entry.options["door_pin_hash"] == pin_hash
+    result = await _options(hass, world.entry, {"door_enabled": True})
+    assert result["errors"] == {"base": "door_needs_lock"}
+    result = await _options(hass, world.entry, {"door_enabled": False})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert "door_lock" not in world.entry.options
+    assert world.entry.options["door_enabled"] is False
+
+
 async def test_stale_options_form_does_not_clear_a_lockout(hass, house):
     flow = await hass.config_entries.options.async_init(house.entry.entry_id)
     state(hass).level, state(hass).disabled = 3, True  # while the form is open
